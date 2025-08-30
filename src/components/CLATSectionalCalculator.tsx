@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Calculator, TrendingUp, Clock, Target, Plus, BarChart3 } from 'lucide-react';
+import { Calculator, Clock, Plus, BarChart3, Target } from 'lucide-react';
 import { Line } from 'react-chartjs-2';
 import {
   Chart as ChartJS,
@@ -14,7 +14,7 @@ import {
 } from 'chart.js';
 import { useApp } from '../contexts/AppContext';
 import { CLATSectionalData, SectionResult } from '../types';
-import { calculateMarks, calculateAccuracy, getPerformanceAnalysis, getSectionWiseAnalysis, formatTime } from '../utils/clatCalculations';
+import { calculateMarks, calculateAccuracy, getSectionWiseAnalysis, formatTime } from '../utils/clatCalculations';
 import { format } from 'date-fns';
 
 ChartJS.register(
@@ -60,13 +60,16 @@ const CLATSectionalCalculator: React.FC = () => {
     }));
   };
 
-  const calculateTotalTime = () => {
-    return Object.values(formData).reduce((total, section) => {
-      if (typeof section === 'object' && 'timeTaken' in section) {
-        return total + section.timeTaken;
-      }
-      return total;
-    }, 0);
+  const calculateTotalTime = (): number => {
+    const sections = [
+      formData.english,
+      formData.currentAffairs,
+      formData.legalReasoning,
+      formData.logicalReasoning,
+      formData.quantitativeTechniques,
+    ];
+    
+    return sections.reduce((total, section) => total + section.timeTaken, 0);
   };
 
   const saveSectionalData = () => {
@@ -344,12 +347,19 @@ const CLATSectionalCalculator: React.FC = () => {
                   <div className="flex justify-between items-center text-sm">
                     <span>Total Time: {calculateTotalTime()} minutes</span>
                     <span>Total Marks: {
-                      Object.values(formData).reduce((total, section) => {
-                        if (typeof section === 'object' && 'correct' in section && 'wrong' in section) {
-                          return total + calculateMarks(section.correct, section.wrong);
-                        }
-                        return total;
-                      }, 0).toFixed(2)
+                      (() => {
+                        const sections = [
+                          formData.english,
+                          formData.currentAffairs,
+                          formData.legalReasoning,
+                          formData.logicalReasoning,
+                          formData.quantitativeTechniques,
+                        ];
+                        const totalMarks = sections.reduce((total, section) => 
+                          total + calculateMarks(section.correct, section.wrong), 0
+                        );
+                        return totalMarks.toFixed(2);
+                      })()
                     }</span>
                   </div>
                 </div>

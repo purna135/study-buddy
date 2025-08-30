@@ -1,4 +1,4 @@
-import { SectionResult, CLATSectionalData, CLATMockData } from '../types';
+import { SectionResult } from '../types';
 
 export const calculateMarks = (correct: number, wrong: number): number => {
   return correct * 1 - wrong * 0.25;

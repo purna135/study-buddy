@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { FileText, TrendingUp, Clock, Target, Plus, BarChart3, Award } from 'lucide-react';
+import { FileText, Clock, Plus, BarChart3, Award } from 'lucide-react';
 import { Line } from 'react-chartjs-2';
 import { useApp } from '../contexts/AppContext';
 import { CLATMockData, SectionResult } from '../types';

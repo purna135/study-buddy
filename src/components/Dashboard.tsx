@@ -5,7 +5,6 @@ import {
   Calendar, 
   AlertCircle, 
   BookOpen, 
-  Settings,
   CheckCircle2,
   Timer,
   Target

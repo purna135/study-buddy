@@ -24,6 +24,19 @@ type ActiveTab = 'dashboard' | 'pomodoro' | 'spaced-repetition' | 'todos' | 'cla
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  // Check if we're on desktop on mount
+  React.useEffect(() => {
+    const checkScreenSize = () => {
+      setIsDesktop(window.innerWidth >= 1024);
+    };
+    
+    checkScreenSize();
+    window.addEventListener('resize', checkScreenSize);
+    
+    return () => window.removeEventListener('resize', checkScreenSize);
+  }, []);
 
   const navigation = [
     { id: 'dashboard', name: 'Dashboard', icon: Home },
@@ -54,7 +67,7 @@ const App: React.FC = () => {
   };
 
   const NavItem: React.FC<{
-    item: typeof navigation[0];
+    item: (typeof navigation)[number];
     isActive: boolean;
     onClick: () => void;
   }> = ({ item, isActive, onClick }) => {
@@ -79,7 +92,7 @@ const App: React.FC = () => {
 
   return (
     <AppProvider>
-      <div className="min-h-screen bg-gradient-to-br from-primary-50 to-warm-100">
+      <div className={`min-h-screen bg-gradient-to-br from-primary-50 to-warm-100 ${isDesktop ? 'flex' : ''}`}>
         {/* Mobile sidebar backdrop */}
         <AnimatePresence>
           {isSidebarOpen && (
@@ -97,9 +110,9 @@ const App: React.FC = () => {
         <motion.aside
           initial={false}
           animate={{
-            x: isSidebarOpen ? 0 : -320,
+            x: isDesktop ? 0 : (isSidebarOpen ? 0 : -320),
           }}
-          className="fixed top-0 left-0 h-full w-80 bg-white/90 backdrop-blur-sm border-r border-primary-200 shadow-warm z-50 lg:translate-x-0 lg:static lg:shadow-none"
+          className={`${isDesktop ? 'relative' : 'fixed top-0 left-0 z-50'} h-full w-80 bg-white/90 backdrop-blur-sm border-r border-primary-200 shadow-warm`}
         >
           <div className="p-6">
             {/* Header */}
@@ -150,7 +163,7 @@ const App: React.FC = () => {
         </motion.aside>
 
         {/* Main Content */}
-        <div className="lg:ml-80">
+        <div className="flex-1 flex flex-col">
           {/* Top Navigation */}
           <header className="bg-white/80 backdrop-blur-sm border-b border-primary-200 px-6 py-4">
             <div className="flex items-center justify-between">
@@ -172,7 +185,7 @@ const App: React.FC = () => {
           </header>
 
           {/* Content Area */}
-          <main className="p-6">
+          <main className="flex-1 p-6">
             <motion.div
               key={activeTab}
               initial={{ opacity: 0, y: 20 }}

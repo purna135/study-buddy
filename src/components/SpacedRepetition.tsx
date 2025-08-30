@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Plus, Calendar, CheckCircle2, Clock, AlertCircle, Trash2 } from 'lucide-react';
-import { format, isToday, isPast, isFuture } from 'date-fns';
+import { format, isToday, isPast } from 'date-fns';
 import { useApp } from '../contexts/AppContext';
 import { createSpacedRepetitionItem, markReviewComplete, rescheduleReview, getUpcomingReviews, getPendingReviews } from '../utils/spacedRepetition';
 
