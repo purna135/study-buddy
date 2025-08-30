@@ -13,6 +13,7 @@ import { format, differenceInDays, differenceInHours, differenceInMinutes, diffe
 import { useApp } from '../contexts/AppContext';
 import { getUpcomingReviews, getPendingReviews } from '../utils/spacedRepetition';
 import { formatStudyTime } from '../utils/clatCalculations';
+import StyledDatePicker from './common/StyledDatePicker';
 
 const Dashboard: React.FC = () => {
   const { state, dispatch } = useApp();
@@ -392,26 +393,24 @@ const Dashboard: React.FC = () => {
                 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
                       Start Date
                     </label>
-                    <input
-                      type="date"
+                    <StyledDatePicker
                       value={countdownForm.startDate}
-                      onChange={(e) => setCountdownForm(prev => ({ ...prev, startDate: e.target.value }))}
-                      className="input-field"
+                      onChange={(value) => setCountdownForm(prev => ({ ...prev, startDate: value }))}
+                      placeholder="Select start date"
                     />
                   </div>
                   
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      End Date
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">
+                      End Date (Deadline)
                     </label>
-                    <input
-                      type="date"
+                    <StyledDatePicker
                       value={countdownForm.endDate}
-                      onChange={(e) => setCountdownForm(prev => ({ ...prev, endDate: e.target.value }))}
-                      className="input-field"
+                      onChange={(value) => setCountdownForm(prev => ({ ...prev, endDate: value }))}
+                      placeholder="Select deadline"
                       min={countdownForm.startDate}
                     />
                   </div>

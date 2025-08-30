@@ -4,6 +4,7 @@ import { Plus, Calendar, CheckCircle2, Clock, AlertCircle, Trash2 } from 'lucide
 import { format, isToday, isPast } from 'date-fns';
 import { useApp } from '../contexts/AppContext';
 import { createSpacedRepetitionItem, markReviewComplete, rescheduleReview, getUpcomingReviews, getPendingReviews } from '../utils/spacedRepetition';
+import StyledDatePicker from './common/StyledDatePicker';
 
 const SpacedRepetition: React.FC = () => {
   const { state, dispatch } = useApp();
@@ -165,14 +166,14 @@ const SpacedRepetition: React.FC = () => {
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Study Date
                   </label>
-                  <input
-                    type="date"
+                  <StyledDatePicker
                     value={studyDate}
-                    onChange={(e) => setStudyDate(e.target.value)}
-                    className="input-field"
+                    onChange={setStudyDate}
+                    placeholder="When did you study this topic?"
+                    max={format(new Date(), 'yyyy-MM-dd')}
                   />
                 </div>
 
