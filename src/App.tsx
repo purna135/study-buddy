@@ -50,7 +50,7 @@ const App: React.FC = () => {
   const renderActiveComponent = () => {
     switch (activeTab) {
       case 'dashboard':
-        return <Dashboard />;
+        return <Dashboard onNavigateToTab={setActiveTab} />;
       case 'pomodoro':
         return <PomodoroTimer />;
       case 'spaced-repetition':
@@ -62,7 +62,7 @@ const App: React.FC = () => {
       case 'clat-mock':
         return <CLATMockCalculator />;
       default:
-        return <Dashboard />;
+        return <Dashboard onNavigateToTab={setActiveTab} />;
     }
   };
 

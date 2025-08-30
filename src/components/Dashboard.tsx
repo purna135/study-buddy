@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { motion } from 'framer-motion';
 import { 
   Clock, 
   Calendar, 
@@ -42,46 +42,161 @@ ChartJS.register(
   Legend
 );
 
-const Dashboard: React.FC = () => {
-  const { state, dispatch } = useApp();
-  const [isCountdownModalOpen, setIsCountdownModalOpen] = useState(false);
-  const [countdownForm, setCountdownForm] = useState({
+// Separate component for the Add Deadline form to prevent re-renders
+const AddDeadlineForm: React.FC<{
+  isOpen: boolean;
+  onClose: () => void;
+  onAddDeadline: (title: string, startDate: string, endDate: string) => void;
+}> = React.memo(({ isOpen, onClose, onAddDeadline }) => {
+  const [formData, setFormData] = useState({
     title: '',
     startDate: format(new Date(), 'yyyy-MM-dd'),
     endDate: '',
   });
 
+  const handleAddDeadline = useCallback(() => {
+    if (formData.title && formData.endDate) {
+      onAddDeadline(formData.title, formData.startDate, formData.endDate);
+      setFormData({ title: '', startDate: format(new Date(), 'yyyy-MM-dd'), endDate: '' });
+    }
+  }, [formData, onAddDeadline]);
+
+  const handleClose = useCallback(() => {
+    onClose();
+    setFormData({ title: '', startDate: format(new Date(), 'yyyy-MM-dd'), endDate: '' });
+  }, [onClose]);
+
+  if (!isOpen) return null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+      onClick={handleClose}
+    >
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.95, opacity: 0 }}
+        className="bg-white rounded-xl p-6 max-w-md w-full mx-4"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h2 className="text-xl font-bold text-neutral-800 mb-4">Add New Deadline</h2>
+        
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Deadline Title
+            </label>
+            <input
+              type="text"
+              value={formData.title}
+              onChange={(e) => setFormData(prev => ({ ...prev, title: e.target.value }))}
+              className="input-field"
+              placeholder="e.g., CLAT 2024, Board Exams..."
+            />
+          </div>
+          
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                Start Date
+              </label>
+              <StyledDatePicker
+                value={formData.startDate}
+                onChange={(value) => setFormData(prev => ({ ...prev, startDate: value }))}
+                placeholder="Select start date"
+              />
+            </div>
+            
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                End Date (Deadline)
+              </label>
+              <StyledDatePicker
+                value={formData.endDate}
+                onChange={(value) => setFormData(prev => ({ ...prev, endDate: value }))}
+                placeholder="Select deadline"
+                min={formData.startDate}
+              />
+            </div>
+          </div>
+
+          <div className="flex space-x-3">
+            <button
+              onClick={handleAddDeadline}
+              className="btn-primary flex-1"
+              disabled={!formData.title || !formData.endDate}
+            >
+              Add Deadline
+            </button>
+            <button
+              onClick={handleClose}
+              className="btn-secondary flex-1"
+            >
+              Cancel
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+});
+
+interface DashboardProps {
+  onNavigateToTab: (tab: 'dashboard' | 'pomodoro' | 'spaced-repetition' | 'todos' | 'clat-sectional' | 'clat-mock') => void;
+}
+
+const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
+  const { state, dispatch } = useApp();
+  const [isCountdownModalOpen, setIsCountdownModalOpen] = useState(false);
+
   const upcomingRevisions = getUpcomingReviews(state.spacedRepetition);
   const pendingRevisions = getPendingReviews(state.spacedRepetition);
-  const overdueTodos = state.todos.filter(todo => 
-    !todo.completed && todo.dueDate && isPast(todo.dueDate) && !isToday(todo.dueDate)
-  );
-  const todayTodos = state.todos.filter(todo => 
-    !todo.completed && (!todo.dueDate || isToday(todo.dueDate))
-  );
+  
+  // Combined overdue and today's tasks, sorted by due date (older to newer)
+  const urgentTasks = useMemo(() => {
+    const combinedTasks = [
+      ...state.todos.filter(todo => 
+        !todo.completed && todo.dueDate && (isPast(todo.dueDate) || isToday(todo.dueDate))
+      ),
+      ...state.todos.filter(todo => 
+        !todo.completed && !todo.dueDate
+      )
+    ];
+    
+    return combinedTasks.sort((a, b) => {
+      // Tasks with no due date go to the end
+      if (!a.dueDate && !b.dueDate) return 0;
+      if (!a.dueDate) return 1;
+      if (!b.dueDate) return -1;
+      
+      // Sort by due date (older first)
+      return a.dueDate.getTime() - b.dueDate.getTime();
+    });
+  }, [state.todos]);
 
-  const addCountdownTimer = () => {
-    if (countdownForm.title && countdownForm.endDate) {
-      dispatch({
-        type: 'ADD_COUNTDOWN_TIMER',
-        payload: {
-          id: Date.now().toString(),
-          title: countdownForm.title,
-          startDate: new Date(countdownForm.startDate),
-          endDate: new Date(countdownForm.endDate),
-        },
-      });
-      setIsCountdownModalOpen(false);
-      setCountdownForm({ title: '', startDate: format(new Date(), 'yyyy-MM-dd'), endDate: '' });
-    }
-  };
+  const handleAddDeadline = useCallback((title: string, startDate: string, endDate: string) => {
+    dispatch({
+      type: 'ADD_COUNTDOWN_TIMER',
+      payload: {
+        id: Date.now().toString(),
+        title,
+        startDate: new Date(startDate),
+        endDate: new Date(endDate),
+      },
+    });
+    setIsCountdownModalOpen(false);
+  }, [dispatch]);
 
-  const removeCountdownTimer = (id: string) => {
+  const removeCountdownTimer = useCallback((id: string) => {
     dispatch({
       type: 'DELETE_COUNTDOWN_TIMER',
       payload: id,
     });
-  };
+  }, [dispatch]);
 
   const CompactCountdownTimer: React.FC<{ timer: CountdownTimer }> = ({ timer }) => {
     const [timeLeft, setTimeLeft] = useState<{
@@ -485,14 +600,14 @@ const Dashboard: React.FC = () => {
           </div>
         </div>
 
-        <div className="card bg-orange-50 border-orange-200">
+        <div className="card bg-red-50 border-red-200">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-orange-500 rounded-lg">
+            <div className="p-2 bg-red-500 rounded-lg">
               <AlertCircle className="text-white" size={20} />
             </div>
             <div>
-              <div className="text-xl font-bold text-orange-700">{overdueTodos.length}</div>
-              <div className="text-orange-600 text-sm">Overdue Tasks</div>
+              <div className="text-xl font-bold text-red-700">{urgentTasks.length}</div>
+              <div className="text-red-600 text-sm">Urgent Tasks</div>
             </div>
           </div>
         </div>
@@ -503,8 +618,8 @@ const Dashboard: React.FC = () => {
               <Target className="text-white" size={20} />
             </div>
             <div>
-              <div className="text-xl font-bold text-green-700">{todayTodos.length}</div>
-              <div className="text-green-600 text-sm">Today's Tasks</div>
+              <div className="text-xl font-bold text-green-700">{state.todos.filter(t => t.completed).length}</div>
+              <div className="text-green-600 text-sm">Completed Tasks</div>
             </div>
           </div>
         </div>
@@ -543,8 +658,13 @@ const Dashboard: React.FC = () => {
           ))}
           
           {upcomingRevisions.length > 5 && (
-            <div className="text-center text-gray-600 text-sm py-2">
-              And {upcomingRevisions.length - 5} more revisions due...
+            <div className="text-center py-2">
+              <button
+                onClick={() => onNavigateToTab('spaced-repetition')}
+                className="text-gray-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors"
+              >
+                And {upcomingRevisions.length - 5} more revisions - View all in Spaced Repetition →
+              </button>
             </div>
           )}
         </div>
@@ -552,18 +672,18 @@ const Dashboard: React.FC = () => {
     );
   };
 
-  const TodayTasksList: React.FC = () => {
-    if (todayTodos.length === 0) return null;
+  const UrgentTasksList: React.FC = () => {
+    if (urgentTasks.length === 0) return null;
 
     return (
       <div className="card border-green-200 bg-green-50">
         <h3 className="text-lg font-bold text-green-800 mb-3 flex items-center space-x-2">
-          <Target className="text-green-600" size={20} />
-          <span>Today's Tasks</span>
+          <AlertCircle className="text-green-600" size={20} />
+          <span>Task List</span>
         </h3>
         
         <div className="space-y-2">
-          {todayTodos.slice(0, 5).map((todo) => (
+          {urgentTasks.slice(0, 5).map((todo) => (
             <motion.div
               key={todo.id}
               initial={{ opacity: 0, y: 10 }}
@@ -580,19 +700,43 @@ const Dashboard: React.FC = () => {
                 {todo.completed && <CheckCircle2 size={12} className="text-green-500" />}
               </button>
               <div className="flex-1">
-                <div className="text-gray-800">{todo.text}</div>
+                <div className={`${
+                  todo.dueDate && isPast(todo.dueDate) && !isToday(todo.dueDate) 
+                    ? 'text-red-800 font-medium' 
+                    : todo.dueDate && isToday(todo.dueDate)
+                    ? 'text-green-800 font-medium'
+                    : 'text-gray-800'
+                }`}>
+                  {todo.text}
+                </div>
                 {todo.dueDate && (
-                  <div className="text-sm text-gray-600">
-                    Due: {format(todo.dueDate, 'MMM dd, yyyy')}
+                  <div className={`text-sm ${
+                    isPast(todo.dueDate) && !isToday(todo.dueDate)
+                      ? 'text-red-700 font-medium' 
+                      : isToday(todo.dueDate)
+                      ? 'text-green-700 font-medium'
+                      : 'text-gray-700'
+                  }`}>
+                    {isPast(todo.dueDate) && !isToday(todo.dueDate) && 'Overdue: '}
+                    {isToday(todo.dueDate) && 'Due Today: '}
+                    {format(todo.dueDate, 'MMM dd, yyyy')}
                   </div>
+                )}
+                {!todo.dueDate && (
+                  <div className="text-sm text-gray-500">No due date</div>
                 )}
               </div>
             </motion.div>
           ))}
           
-          {todayTodos.length > 5 && (
-            <div className="text-center text-green-600 text-sm py-2">
-              And {todayTodos.length - 5} more tasks for today...
+          {urgentTasks.length > 5 && (
+            <div className="text-center py-2">
+              <button
+                onClick={() => onNavigateToTab('todos')}
+                className="text-gray-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors"
+              >
+                And {urgentTasks.length - 5} more tasks - View all in Todo List →
+              </button>
             </div>
           )}
         </div>
@@ -628,14 +772,14 @@ const Dashboard: React.FC = () => {
       <CountdownTimersDisplay />
 
       {/* Content Grid - Adaptive Layout */}
-      {(upcomingRevisions.length > 0 || todayTodos.length > 0) && (
+      {(upcomingRevisions.length > 0 || urgentTasks.length > 0) && (
         <div className={`grid gap-4 ${
-          upcomingRevisions.length > 0 && todayTodos.length > 0 
+          upcomingRevisions.length > 0 && urgentTasks.length > 0 
             ? 'grid-cols-1 lg:grid-cols-2' 
             : 'grid-cols-1'
         }`}>
           <QuickRevisionsList />
-          <TodayTasksList />
+          <UrgentTasksList />
         </div>
       )}
 
@@ -667,97 +811,27 @@ const Dashboard: React.FC = () => {
           </div>
           
           {pendingRevisions.length > 6 && (
-            <div className="text-center text-gray-600 text-sm py-2 mt-4">
-              And {pendingRevisions.length - 6} more scheduled revisions...
+            <div className="text-center py-2 mt-4">
+              <button
+                onClick={() => onNavigateToTab('spaced-repetition')}
+                className="text-gray-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors"
+              >
+                And {pendingRevisions.length - 6} more scheduled revisions - View all in Spaced Repetition →
+              </button>
             </div>
           )}
         </div>
       )}
 
-      {/* Set Countdown Modal */}
-      <AnimatePresence>
-        {isCountdownModalOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-            onClick={() => setIsCountdownModalOpen(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="card max-w-md w-full mx-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-lg font-bold mb-4">Add New Deadline</h3>
-              
-              <div className="space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
-                    Deadline Title
-                  </label>
-                  <input
-                    type="text"
-                    value={countdownForm.title}
-                    onChange={(e) => setCountdownForm(prev => ({ ...prev, title: e.target.value }))}
-                    className="input-field"
-                    placeholder="e.g., CLAT 2024, Board Exams..."
-                  />
-                </div>
-                
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
-                      Start Date
-                    </label>
-                    <StyledDatePicker
-                      value={countdownForm.startDate}
-                      onChange={(value) => setCountdownForm(prev => ({ ...prev, startDate: value }))}
-                      placeholder="Select start date"
-                    />
-                  </div>
-                  
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
-                      End Date (Deadline)
-                    </label>
-                    <StyledDatePicker
-                      value={countdownForm.endDate}
-                      onChange={(value) => setCountdownForm(prev => ({ ...prev, endDate: value }))}
-                      placeholder="Select deadline"
-                      min={countdownForm.startDate}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex space-x-3">
-                  <button
-                    onClick={addCountdownTimer}
-                    className="btn-primary flex-1"
-                    disabled={!countdownForm.title || !countdownForm.endDate}
-                  >
-                    Add Deadline
-                  </button>
-                  <button
-                    onClick={() => {
-                      setIsCountdownModalOpen(false);
-                      setCountdownForm({ title: '', startDate: format(new Date(), 'yyyy-MM-dd'), endDate: '' });
-                    }}
-                    className="btn-secondary flex-1"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {/* Add Deadline Form - Isolated Component */}
+      <AddDeadlineForm 
+        isOpen={isCountdownModalOpen}
+        onClose={() => setIsCountdownModalOpen(false)}
+        onAddDeadline={handleAddDeadline}
+      />
 
       {/* Empty State */}
-      {upcomingRevisions.length === 0 && todayTodos.length === 0 && pendingRevisions.length === 0 && (
+      {upcomingRevisions.length === 0 && urgentTasks.length === 0 && pendingRevisions.length === 0 && (
         <div className="card text-center py-12">
           <BookOpen className="mx-auto mb-4 text-gray-400" size={48} />
           <h3 className="text-lg font-medium text-gray-800 mb-2">Ready to Start Studying!</h3>

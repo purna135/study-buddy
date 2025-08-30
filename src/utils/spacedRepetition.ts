@@ -1,4 +1,4 @@
-import { addDays, isSameDay } from 'date-fns';
+import { addDays, isSameDay, isToday, isBefore, isAfter, startOfDay } from 'date-fns';
 import { SpacedRepetitionItem } from '../types';
 
 // Spaced repetition intervals in days
@@ -24,19 +24,25 @@ export const createSpacedRepetitionItem = (topic: string, studyDate: Date, notes
 };
 
 export const getUpcomingReviews = (items: SpacedRepetitionItem[]): SpacedRepetitionItem[] => {
-  const today = new Date();
-  return items.filter(item => 
-    !item.completed && 
-    item.nextReview <= today
-  );
+  // Returns items that are due for revision (today or overdue)
+  const today = startOfDay(new Date());
+  return items
+    .filter(item => 
+      !item.completed && 
+      startOfDay(item.nextReview) <= today
+    )
+    .sort((a, b) => a.nextReview.getTime() - b.nextReview.getTime()); // Sort by most overdue first
 };
 
 export const getPendingReviews = (items: SpacedRepetitionItem[]): SpacedRepetitionItem[] => {
-  const today = new Date();
-  return items.filter(item => 
-    !item.completed && 
-    item.nextReview > today
-  );
+  // Returns items that are scheduled for future revision (after today)
+  const today = startOfDay(new Date());
+  return items
+    .filter(item => 
+      !item.completed && 
+      startOfDay(item.nextReview) > today
+    )
+    .sort((a, b) => a.nextReview.getTime() - b.nextReview.getTime()); // Sort by nearest upcoming date first
 };
 
 export const markReviewComplete = (item: SpacedRepetitionItem): SpacedRepetitionItem => {

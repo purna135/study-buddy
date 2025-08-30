@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Plus, Check, X, Calendar, AlertTriangle, Trash2, Filter } from 'lucide-react';
+import { Plus, Check, X, Calendar, AlertTriangle, Trash2, Filter, ChevronDown, ChevronUp } from 'lucide-react';
 import { format, isToday, isPast, addDays } from 'date-fns';
 import { useApp } from '../contexts/AppContext';
 import { TodoItem } from '../types';
@@ -77,6 +77,11 @@ const AddTodoForm: React.FC<{
 const TodoList: React.FC = () => {
   const { state, dispatch } = useApp();
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
+  const [showAllOverdue, setShowAllOverdue] = useState(false);
+  const [showAllToday, setShowAllToday] = useState(false);
+  const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
+  const [showAllFiltered, setShowAllFiltered] = useState(false);
 
   // Memoized calculations to prevent unnecessary recalculations
   const todoCategories = useMemo(() => {
@@ -110,6 +115,33 @@ const TodoList: React.FC = () => {
   // Toggle filter function
   const toggleFilter = useCallback((filter: FilterType) => {
     setCurrentFilter(prev => prev === filter ? 'all' : filter);
+    // Reset all expansion states when switching filters
+    setShowAllOverdue(false);
+    setShowAllToday(false);
+    setShowAllUpcoming(false);
+    setShowAllCompleted(false);
+    setShowAllFiltered(false);
+  }, []);
+
+  // Toggle functions for show more/less
+  const toggleShowAllOverdue = useCallback(() => {
+    setShowAllOverdue(prev => !prev);
+  }, []);
+
+  const toggleShowAllToday = useCallback(() => {
+    setShowAllToday(prev => !prev);
+  }, []);
+
+  const toggleShowAllUpcoming = useCallback(() => {
+    setShowAllUpcoming(prev => !prev);
+  }, []);
+
+  const toggleShowAllCompleted = useCallback(() => {
+    setShowAllCompleted(prev => !prev);
+  }, []);
+
+  const toggleShowAllFiltered = useCallback(() => {
+    setShowAllFiltered(prev => !prev);
   }, []);
 
   // Add todo function that the form will call
@@ -382,7 +414,10 @@ const TodoList: React.FC = () => {
               </h3>
               <div className="space-y-2">
                 <AnimatePresence>
-                  {todoCategories.overdue.map((todo) => (
+                  {(showAllOverdue 
+                    ? todoCategories.overdue 
+                    : todoCategories.overdue.slice(0, 5)
+                  ).map((todo) => (
                     <TodoItemComponent 
                       key={todo.id} 
                       todo={todo} 
@@ -395,6 +430,26 @@ const TodoList: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
+                {todoCategories.overdue.length > 5 && (
+                  <div className="text-center py-2">
+                    <button
+                      onClick={toggleShowAllOverdue}
+                      className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                    >
+                      <span>
+                        {showAllOverdue 
+                          ? 'Show less' 
+                          : `And ${todoCategories.overdue.length - 5} more overdue tasks...`
+                        }
+                      </span>
+                      {showAllOverdue ? (
+                        <ChevronUp size={16} />
+                      ) : (
+                        <ChevronDown size={16} />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -408,7 +463,10 @@ const TodoList: React.FC = () => {
               </h3>
               <div className="space-y-2">
                 <AnimatePresence>
-                  {todoCategories.today.map((todo) => (
+                  {(showAllToday 
+                    ? todoCategories.today 
+                    : todoCategories.today.slice(0, 5)
+                  ).map((todo) => (
                     <TodoItemComponent 
                       key={todo.id} 
                       todo={todo}
@@ -419,6 +477,26 @@ const TodoList: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
+                {todoCategories.today.length > 5 && (
+                  <div className="text-center py-2">
+                    <button
+                      onClick={toggleShowAllToday}
+                      className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                    >
+                      <span>
+                        {showAllToday 
+                          ? 'Show less' 
+                          : `And ${todoCategories.today.length - 5} more today's tasks...`
+                        }
+                      </span>
+                      {showAllToday ? (
+                        <ChevronUp size={16} />
+                      ) : (
+                        <ChevronDown size={16} />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -432,7 +510,10 @@ const TodoList: React.FC = () => {
               </h3>
               <div className="space-y-2">
                 <AnimatePresence>
-                  {todoCategories.upcoming.slice(0, 10).map((todo) => (
+                  {(showAllUpcoming 
+                    ? todoCategories.upcoming 
+                    : todoCategories.upcoming.slice(0, 5)
+                  ).map((todo) => (
                     <TodoItemComponent 
                       key={todo.id} 
                       todo={todo} 
@@ -444,9 +525,24 @@ const TodoList: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
-                {todoCategories.upcoming.length > 10 && (
-                  <div className="text-center text-neutral-500 text-sm py-2">
-                    And {todoCategories.upcoming.length - 10} more upcoming tasks...
+                {todoCategories.upcoming.length > 5 && (
+                  <div className="text-center py-2">
+                    <button
+                      onClick={toggleShowAllUpcoming}
+                      className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                    >
+                      <span>
+                        {showAllUpcoming 
+                          ? 'Show less' 
+                          : `And ${todoCategories.upcoming.length - 5} more upcoming tasks...`
+                        }
+                      </span>
+                      {showAllUpcoming ? (
+                        <ChevronUp size={16} />
+                      ) : (
+                        <ChevronDown size={16} />
+                      )}
+                    </button>
                   </div>
                 )}
               </div>
@@ -460,9 +556,12 @@ const TodoList: React.FC = () => {
                 <Check className="text-green-600" size={20} />
                 <span>Completed Tasks ({todoCategories.completed.length})</span>
               </h3>
-              <div className="space-y-2 max-h-64 overflow-y-auto">
+              <div className="space-y-2">
                 <AnimatePresence>
-                  {todoCategories.completed.slice(-15).reverse().map((todo) => (
+                  {(showAllCompleted 
+                    ? todoCategories.completed.slice().reverse()
+                    : todoCategories.completed.slice(-5).reverse()
+                  ).map((todo) => (
                     <TodoItemComponent 
                       key={todo.id} 
                       todo={todo} 
@@ -474,6 +573,26 @@ const TodoList: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
+                {todoCategories.completed.length > 5 && (
+                  <div className="text-center py-2">
+                    <button
+                      onClick={toggleShowAllCompleted}
+                      className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                    >
+                      <span>
+                        {showAllCompleted 
+                          ? 'Show less' 
+                          : `And ${todoCategories.completed.length - 5} more completed tasks...`
+                        }
+                      </span>
+                      {showAllCompleted ? (
+                        <ChevronUp size={16} />
+                      ) : (
+                        <ChevronDown size={16} />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -498,9 +617,12 @@ const TodoList: React.FC = () => {
           </h3>
           
           {filteredTodos.length > 0 ? (
-            <div className={`space-y-2 ${filteredTodos.length > 10 ? 'max-h-96 overflow-y-auto' : ''}`}>
+            <div className="space-y-2">
               <AnimatePresence>
-                {filteredTodos.map((todo) => (
+                {(showAllFiltered 
+                  ? filteredTodos 
+                  : filteredTodos.slice(0, 5)
+                ).map((todo) => (
                   <TodoItemComponent 
                     key={todo.id} 
                     todo={todo} 
@@ -513,6 +635,31 @@ const TodoList: React.FC = () => {
                   />
                 ))}
               </AnimatePresence>
+              {filteredTodos.length > 5 && (
+                <div className="text-center py-2">
+                  <button
+                    onClick={toggleShowAllFiltered}
+                    className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                  >
+                    <span>
+                      {showAllFiltered 
+                        ? 'Show less' 
+                        : `And ${filteredTodos.length - 5} more ${
+                            currentFilter === 'overdue' ? 'overdue tasks' : 
+                            currentFilter === 'today' ? "today's tasks" :
+                            currentFilter === 'upcoming' ? 'upcoming tasks' :
+                            'completed tasks'
+                          }...`
+                      }
+                    </span>
+                    {showAllFiltered ? (
+                      <ChevronUp size={16} />
+                    ) : (
+                      <ChevronDown size={16} />
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-center py-8 text-neutral-500">

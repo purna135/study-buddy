@@ -13,12 +13,17 @@ const PomodoroTimer: React.FC = () => {
   const [newDuration, setNewDuration] = useState(pomodoro.studyDuration);
   const [showHydrationReminder, setShowHydrationReminder] = useState(false);
   const [isEditingTopic, setIsEditingTopic] = useState(false);
-  const [topicInput, setTopicInput] = useState(pomodoro.currentTopic);
+  const [topicInput, setTopicInput] = useState(pomodoro.currentTopic || 'Study Session');
   const [currentCycle, setCurrentCycle] = useState<{
     sessions: number;
     totalDuration: number;
     startTime: Date;
   } | null>(null);
+
+  // Keep topic input in sync with state
+  useEffect(() => {
+    setTopicInput(pomodoro.currentTopic || 'Study Session');
+  }, [pomodoro.currentTopic]);
 
   const calculateBreakDuration = useCallback((studyDuration: number, sessionCount: number): number => {
     if (sessionCount === 4) {
@@ -80,7 +85,7 @@ const PomodoroTimer: React.FC = () => {
           date: new Date(),
           duration: pomodoro.studyDuration,
           type: 'pomodoro',
-          topic: pomodoro.currentTopic,
+          topic: pomodoro.currentTopic || 'Study Session',
         },
       });
       
@@ -101,7 +106,7 @@ const PomodoroTimer: React.FC = () => {
             payload: {
               id: Date.now().toString(),
               date: updatedCycle.startTime,
-              topic: pomodoro.currentTopic,
+              topic: pomodoro.currentTopic || 'Study Session',
               totalDuration: updatedCycle.totalDuration,
               completedSessions: 4,
             },
@@ -296,10 +301,10 @@ const PomodoroTimer: React.FC = () => {
             ) : (
               <button
                 onClick={() => setIsEditingTopic(true)}
-                className="flex items-center justify-center space-x-2 mx-auto text-lg font-medium text-gray-700 hover:text-primary-600 transition-colors group"
+                className="flex items-center justify-center space-x-2 mx-auto text-lg font-medium text-gray-700 hover:text-primary-600 transition-colors group bg-white/30 px-4 py-2 rounded-lg border border-gray-200/50 hover:border-primary-300"
               >
-                <span>{pomodoro.currentTopic}</span>
-                <Edit3 size={16} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+                <span>{pomodoro.currentTopic || 'Study Session'}</span>
+                <Edit3 size={16} className="text-gray-400 group-hover:text-primary-600 transition-colors" />
               </button>
             )}
           </div>
@@ -373,7 +378,7 @@ const PomodoroTimer: React.FC = () => {
                 }
               </div>
             </div>
-            <div>
+            <div className="text-right">
               <div className="text-gray-600">Next Break</div>
               <div className="font-semibold">
                 {pomodoro.isBreak ? 

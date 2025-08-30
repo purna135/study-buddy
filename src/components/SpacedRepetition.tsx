@@ -279,6 +279,9 @@ const SpacedRepetition: React.FC = () => {
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
   const [selectedTopic, setSelectedTopic] = useState<SpacedRepetitionItem | null>(null);
   const [showAllUpcoming, setShowAllUpcoming] = useState(false);
+  const [showAllDue, setShowAllDue] = useState(false);
+  const [showAllCompleted, setShowAllCompleted] = useState(false);
+  const [showAllFiltered, setShowAllFiltered] = useState(false);
 
   // Memoized calculations to prevent unnecessary recalculations
   const topicCategories = useMemo(() => {
@@ -303,6 +306,26 @@ const SpacedRepetition: React.FC = () => {
   const toggleFilter = useCallback((filter: FilterType) => {
     setCurrentFilter(prev => prev === filter ? 'all' : filter);
     setShowAllUpcoming(false); // Reset expanded state when switching filters
+    setShowAllDue(false);
+    setShowAllCompleted(false);
+    setShowAllFiltered(false);
+  }, []);
+
+  // Toggle functions for show more/less
+  const toggleShowAllUpcoming = useCallback(() => {
+    setShowAllUpcoming(prev => !prev);
+  }, []);
+
+  const toggleShowAllDue = useCallback(() => {
+    setShowAllDue(prev => !prev);
+  }, []);
+
+  const toggleShowAllCompleted = useCallback(() => {
+    setShowAllCompleted(prev => !prev);
+  }, []);
+
+  const toggleShowAllFiltered = useCallback(() => {
+    setShowAllFiltered(prev => !prev);
   }, []);
 
   const addTopic = useCallback((topic: string, notes: string, studyDate: string) => {
@@ -322,10 +345,6 @@ const SpacedRepetition: React.FC = () => {
 
   const handleTopicClick = useCallback((item: SpacedRepetitionItem) => {
     setSelectedTopic(item);
-  }, []);
-
-  const toggleShowAllUpcoming = useCallback(() => {
-    setShowAllUpcoming(prev => !prev);
   }, []);
 
   const deleteItem = useCallback((id: string) => {
@@ -557,7 +576,10 @@ const SpacedRepetition: React.FC = () => {
               </h3>
               <div className="space-y-3">
                 <AnimatePresence>
-                  {topicCategories.dueRevision.map((item) => (
+                  {(showAllDue 
+                    ? topicCategories.dueRevision 
+                    : topicCategories.dueRevision.slice(0, 5)
+                  ).map((item) => (
                     <RevisionItem 
                       key={item.id} 
                       item={item}
@@ -569,6 +591,26 @@ const SpacedRepetition: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
+                {topicCategories.dueRevision.length > 5 && (
+                  <div className="text-center py-2">
+                    <button
+                      onClick={toggleShowAllDue}
+                      className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                    >
+                      <span>
+                        {showAllDue 
+                          ? 'Show less' 
+                          : `And ${topicCategories.dueRevision.length - 5} more due revisions...`
+                        }
+                      </span>
+                      {showAllDue ? (
+                        <ChevronUp size={16} />
+                      ) : (
+                        <ChevronDown size={16} />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -584,7 +626,7 @@ const SpacedRepetition: React.FC = () => {
                 <AnimatePresence>
                   {(showAllUpcoming 
                     ? topicCategories.upcomingRevisions 
-                    : topicCategories.upcomingRevisions.slice(0, 8)
+                    : topicCategories.upcomingRevisions.slice(0, 5)
                   ).map((item) => (
                     <RevisionItem 
                       key={item.id} 
@@ -597,7 +639,7 @@ const SpacedRepetition: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
-                {topicCategories.upcomingRevisions.length > 8 && (
+                {topicCategories.upcomingRevisions.length > 5 && (
                   <div className="text-center py-2">
                     <button
                       onClick={toggleShowAllUpcoming}
@@ -606,7 +648,7 @@ const SpacedRepetition: React.FC = () => {
                       <span>
                         {showAllUpcoming 
                           ? 'Show less' 
-                          : `And ${topicCategories.upcomingRevisions.length - 8} more upcoming revisions...`
+                          : `And ${topicCategories.upcomingRevisions.length - 5} more upcoming revisions...`
                         }
                       </span>
                       {showAllUpcoming ? (
@@ -628,9 +670,12 @@ const SpacedRepetition: React.FC = () => {
                 <CheckCircle2 className="text-green-600" size={20} />
                 <span>Completed Topics ({topicCategories.completed.length})</span>
               </h3>
-              <div className="space-y-3 max-h-64 overflow-y-auto">
+              <div className="space-y-3">
                 <AnimatePresence>
-                  {topicCategories.completed.slice(-10).reverse().map((item) => (
+                  {(showAllCompleted 
+                    ? topicCategories.completed.slice().reverse()
+                    : topicCategories.completed.slice(-5).reverse()
+                  ).map((item) => (
                     <RevisionItem 
                       key={item.id} 
                       item={item}
@@ -642,6 +687,26 @@ const SpacedRepetition: React.FC = () => {
                     />
                   ))}
                 </AnimatePresence>
+                {topicCategories.completed.length > 5 && (
+                  <div className="text-center py-2">
+                    <button
+                      onClick={toggleShowAllCompleted}
+                      className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                    >
+                      <span>
+                        {showAllCompleted 
+                          ? 'Show less' 
+                          : `And ${topicCategories.completed.length - 5} more completed topics...`
+                        }
+                      </span>
+                      {showAllCompleted ? (
+                        <ChevronUp size={16} />
+                      ) : (
+                        <ChevronDown size={16} />
+                      )}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -669,9 +734,12 @@ const SpacedRepetition: React.FC = () => {
           </h3>
           
           {filteredTopics.length > 0 ? (
-            <div className={`space-y-3 ${filteredTopics.length > 8 ? 'max-h-96 overflow-y-auto' : ''}`}>
+            <div className="space-y-3">
               <AnimatePresence>
-                {filteredTopics.map((item) => (
+                {(showAllFiltered 
+                  ? filteredTopics 
+                  : filteredTopics.slice(0, 5)
+                ).map((item) => (
                   <RevisionItem 
                     key={item.id} 
                     item={item}
@@ -683,6 +751,30 @@ const SpacedRepetition: React.FC = () => {
                   />
                 ))}
               </AnimatePresence>
+              {filteredTopics.length > 5 && (
+                <div className="text-center py-2">
+                  <button
+                    onClick={toggleShowAllFiltered}
+                    className="text-primary-600 hover:text-primary-700 text-sm font-medium hover:underline transition-colors flex items-center justify-center space-x-1"
+                  >
+                    <span>
+                      {showAllFiltered 
+                        ? 'Show less' 
+                        : `And ${filteredTopics.length - 5} more ${
+                            currentFilter === 'dueRevision' ? 'due revisions' : 
+                            currentFilter === 'upcomingRevisions' ? 'upcoming revisions' :
+                            'completed topics'
+                          }...`
+                      }
+                    </span>
+                    {showAllFiltered ? (
+                      <ChevronUp size={16} />
+                    ) : (
+                      <ChevronDown size={16} />
+                    )}
+                  </button>
+                </div>
+              )}
             </div>
           ) : (
             <div className="text-center py-8 text-neutral-500">
