@@ -18,6 +18,7 @@ import SpacedRepetition from './components/SpacedRepetition';
 import TodoList from './components/TodoList';
 import CLATSectionalCalculator from './components/CLATSectionalCalculator';
 import CLATMockCalculator from './components/CLATMockCalculator';
+import DynamicFooter from './components/common/DynamicFooter';
 
 type ActiveTab = 'dashboard' | 'pomodoro' | 'spaced-repetition' | 'todos' | 'clat-sectional' | 'clat-mock';
 
@@ -165,15 +166,8 @@ const App: React.FC = () => {
               ))}
             </nav>
 
-            {/* Footer */}
-            <div className="absolute bottom-6 left-6 right-6">
-              <div className="bg-primary-100 p-4 rounded-lg border border-primary-200/60">
-                <p className="text-sm text-primary-800 font-medium mb-2">Study Smart, Not Hard</p>
-                <p className="text-xs text-primary-700">
-                  Stay consistent with your spaced repetition schedule and track your progress.
-                </p>
-              </div>
-            </div>
+            {/* Dynamic Footer */}
+            <DynamicFooter />
           </div>
         </motion.aside>
 
