@@ -18,7 +18,7 @@ const defaultState: AppState = {
   clatMock: [],
   studySessions: [],
   pomodoroCycles: [],
-  countdownTimer: null,
+  countdownTimers: [],
   totalStudyTime: 0,
 };
 
@@ -67,12 +67,22 @@ export const loadState = (): AppState => {
           date: new Date(item.date),
         }));
       }
-      if (parsed.countdownTimer) {
-        parsed.countdownTimer = {
+      if (parsed.countdownTimers) {
+        parsed.countdownTimers = parsed.countdownTimers.map((timer: any) => ({
+          ...timer,
+          startDate: new Date(timer.startDate),
+          endDate: new Date(timer.endDate),
+        }));
+      }
+      // Handle legacy single countdownTimer (migration)
+      if (parsed.countdownTimer && !parsed.countdownTimers) {
+        parsed.countdownTimers = [{
           ...parsed.countdownTimer,
+          id: Date.now().toString(), // Generate ID for legacy timer
           startDate: new Date(parsed.countdownTimer.startDate),
           endDate: new Date(parsed.countdownTimer.endDate),
-        };
+        }];
+        delete parsed.countdownTimer; // Remove the old property
       }
       return { ...defaultState, ...parsed };
     }

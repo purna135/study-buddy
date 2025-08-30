@@ -80,6 +80,7 @@ export interface PomodoroCycle {
 }
 
 export interface CountdownTimer {
+  id: string;
   startDate: Date;
   endDate: Date;
   title: string;
@@ -93,6 +94,6 @@ export interface AppState {
   clatMock: CLATMockData[];
   studySessions: StudySession[];
   pomodoroCycles: PomodoroCycle[];
-  countdownTimer: CountdownTimer | null;
+  countdownTimers: CountdownTimer[];
   totalStudyTime: number; // in minutes
 }

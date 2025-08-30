@@ -7,13 +7,40 @@ import {
   BookOpen, 
   CheckCircle2,
   Timer,
-  Target
+  Target,
+  TrendingUp,
+  Zap,
+  Award,
+  BarChart3
 } from 'lucide-react';
+import { Line } from 'react-chartjs-2';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend,
+} from 'chart.js';
 import { format, differenceInDays, differenceInHours, differenceInMinutes, differenceInSeconds, isToday, isPast } from 'date-fns';
 import { useApp } from '../contexts/AppContext';
+import { CountdownTimer } from '../types';
 import { getUpcomingReviews, getPendingReviews } from '../utils/spacedRepetition';
 import { formatStudyTime } from '../utils/clatCalculations';
+import { getDailyStudyData, getStudyStatistics, formatDuration } from '../utils/dashboardAnalytics';
 import StyledDatePicker from './common/StyledDatePicker';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 const Dashboard: React.FC = () => {
   const { state, dispatch } = useApp();
@@ -24,8 +51,8 @@ const Dashboard: React.FC = () => {
     endDate: '',
   });
 
-  const upcomingReviews = getUpcomingReviews(state.spacedRepetition);
-  const pendingReviews = getPendingReviews(state.spacedRepetition);
+  const upcomingRevisions = getUpcomingReviews(state.spacedRepetition);
+  const pendingRevisions = getPendingReviews(state.spacedRepetition);
   const overdueTodos = state.todos.filter(todo => 
     !todo.completed && todo.dueDate && isPast(todo.dueDate) && !isToday(todo.dueDate)
   );
@@ -33,11 +60,12 @@ const Dashboard: React.FC = () => {
     !todo.completed && (!todo.dueDate || isToday(todo.dueDate))
   );
 
-  const setCountdownTimer = () => {
+  const addCountdownTimer = () => {
     if (countdownForm.title && countdownForm.endDate) {
       dispatch({
-        type: 'SET_COUNTDOWN_TIMER',
+        type: 'ADD_COUNTDOWN_TIMER',
         payload: {
+          id: Date.now().toString(),
           title: countdownForm.title,
           startDate: new Date(countdownForm.startDate),
           endDate: new Date(countdownForm.endDate),
@@ -48,7 +76,14 @@ const Dashboard: React.FC = () => {
     }
   };
 
-  const CountdownDisplay: React.FC = () => {
+  const removeCountdownTimer = (id: string) => {
+    dispatch({
+      type: 'DELETE_COUNTDOWN_TIMER',
+      payload: id,
+    });
+  };
+
+  const CompactCountdownTimer: React.FC<{ timer: CountdownTimer }> = ({ timer }) => {
     const [timeLeft, setTimeLeft] = useState<{
       days: number;
       hours: number;
@@ -57,11 +92,9 @@ const Dashboard: React.FC = () => {
     }>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
     useEffect(() => {
-      if (!state.countdownTimer) return;
-
       const updateCountdown = () => {
         const now = new Date();
-        const end = new Date(state.countdownTimer!.endDate);
+        const end = new Date(timer.endDate);
         
         if (now >= end) {
           setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
@@ -80,65 +113,344 @@ const Dashboard: React.FC = () => {
       const interval = setInterval(updateCountdown, 1000);
 
       return () => clearInterval(interval);
-    }, [state.countdownTimer]);
+    }, [timer.endDate]);
 
-    if (!state.countdownTimer) return null;
+    const formatCompactTime = () => {
+      const parts = [];
+      if (timeLeft.days > 0) parts.push(`${timeLeft.days}d`);
+      if (timeLeft.hours > 0 || timeLeft.days > 0) parts.push(`${timeLeft.hours}h`);
+      if (timeLeft.minutes > 0 || timeLeft.hours > 0 || timeLeft.days > 0) parts.push(`${timeLeft.minutes}m`);
+      parts.push(`${timeLeft.seconds}s`);
+      return parts.join(' ');
+    };
 
     return (
-      <div className="card bg-gradient-to-r from-red-50 to-orange-50 border-red-200">
-        <div className="flex items-center justify-between mb-4">
-          <h3 className="text-lg font-bold text-gray-800 flex items-center space-x-2">
+      <motion.div
+        layout
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        className="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-lg p-3 hover:shadow-md transition-all"
+      >
+        <div className="flex items-center justify-between">
+          {/* Timer Info */}
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-red-500 rounded-lg">
+              <Timer className="text-white" size={16} />
+            </div>
+            <div>
+              <div className="font-bold text-gray-800 text-base">{timer.title}</div>
+              <div className="text-xs text-neutral-600">
+                Due {format(timer.endDate, 'MMM dd, yyyy')}
+              </div>
+            </div>
+          </div>
+
+          {/* Countdown Display */}
+          <div className="flex items-center space-x-3">
+            <div className="font-mono text-lg font-bold text-red-600 bg-white/80 px-3 py-1 rounded-lg">
+              {formatCompactTime()}
+            </div>
+            <button
+              onClick={() => removeCountdownTimer(timer.id)}
+              className="text-red-600 hover:text-red-800 hover:bg-red-100 p-1 rounded transition-colors"
+              title="Remove deadline"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    );
+  };
+
+  const UltraCompactTimer: React.FC<{ timer: CountdownTimer }> = ({ timer }) => {
+    const [timeLeft, setTimeLeft] = useState<{
+      days: number;
+      hours: number;
+      minutes: number;
+      seconds: number;
+    }>({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+
+    useEffect(() => {
+      const updateCountdown = () => {
+        const now = new Date();
+        const end = new Date(timer.endDate);
+        
+        if (now >= end) {
+          setTimeLeft({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+          return;
+        }
+
+        const days = differenceInDays(end, now);
+        const hours = differenceInHours(end, now) % 24;
+        const minutes = differenceInMinutes(end, now) % 60;
+        const seconds = differenceInSeconds(end, now) % 60;
+
+        setTimeLeft({ days, hours, minutes, seconds });
+      };
+
+      updateCountdown();
+      const interval = setInterval(updateCountdown, 1000);
+
+      return () => clearInterval(interval);
+    }, [timer.endDate]);
+
+    const formatCompactTime = () => {
+      const parts = [];
+      if (timeLeft.days > 0) parts.push(`${timeLeft.days}d`);
+      if (timeLeft.hours > 0 || timeLeft.days > 0) parts.push(`${timeLeft.hours}h`);
+      if (timeLeft.minutes > 0 || timeLeft.hours > 0 || timeLeft.days > 0) parts.push(`${timeLeft.minutes}m`);
+      parts.push(`${timeLeft.seconds}s`);
+      return parts.join(' ');
+    };
+
+    return (
+      <motion.div
+        layout
+        initial={{ opacity: 0, scale: 0.95 }}
+        animate={{ opacity: 1, scale: 1 }}
+        exit={{ opacity: 0, scale: 0.95 }}
+        className="bg-gradient-to-r from-red-50 to-orange-50 border border-red-200 rounded-lg p-3 hover:shadow-sm transition-all"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-2">
+            <Timer className="text-red-600" size={14} />
+            <div>
+              <div className="font-semibold text-gray-800 text-base">{timer.title}</div>
+              <div className="text-xs text-neutral-600">{format(timer.endDate, 'MMM dd')}</div>
+            </div>
+          </div>
+          
+          <div className="flex items-center space-x-2">
+            <div className="font-mono text-sm font-bold text-red-600 bg-white/80 px-2 py-1 rounded">
+              {formatCompactTime()}
+            </div>
+            <button
+              onClick={() => removeCountdownTimer(timer.id)}
+              className="text-red-600 hover:text-red-800 hover:bg-red-100 w-6 h-6 rounded text-xs flex items-center justify-center transition-colors"
+              title="Remove deadline"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      </motion.div>
+    );
+  };
+
+  const CountdownTimersDisplay: React.FC = () => {
+    if (state.countdownTimers.length === 0) return null;
+
+    const timerCount = state.countdownTimers.length;
+    
+    // Adaptive layout based on number of deadlines
+    const getGridLayout = () => {
+      if (timerCount === 1) return 'grid-cols-1';                    // Single deadline - full width
+      if (timerCount === 2) return 'grid-cols-1 lg:grid-cols-2';    // Two deadlines - side by side
+      if (timerCount <= 4) return 'grid-cols-1 lg:grid-cols-2';     // 3-4 deadlines - compact layout
+      return 'grid-cols-1 md:grid-cols-2 xl:grid-cols-3';           // 5+ deadlines - ultra-compact
+    };
+
+    const useUltraCompact = timerCount > 4;
+
+    return (
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <h3 className="text-lg font-semibold text-gray-800 flex items-center space-x-2">
             <Timer className="text-red-600" size={20} />
-            <span>{state.countdownTimer.title}</span>
+            <span>Active Deadlines</span>
+            <span className="text-sm font-normal text-gray-500">
+              ({timerCount})
+            </span>
           </h3>
-          <button
-            onClick={() => dispatch({ type: 'SET_COUNTDOWN_TIMER', payload: null })}
-            className="text-red-600 hover:text-red-800 text-sm"
-          >
-            Remove
-          </button>
         </div>
         
-        <div className="grid grid-cols-4 gap-4 text-center">
-          <div className="bg-white/80 p-3 rounded-lg">
-            <div className="text-2xl font-bold text-red-600">{timeLeft.days}</div>
-            <div className="text-sm text-neutral-600">Days</div>
-          </div>
-          <div className="bg-white/80 p-3 rounded-lg">
-            <div className="text-2xl font-bold text-red-600">{timeLeft.hours}</div>
-            <div className="text-sm text-neutral-600">Hours</div>
-          </div>
-          <div className="bg-white/80 p-3 rounded-lg">
-            <div className="text-2xl font-bold text-red-600">{timeLeft.minutes}</div>
-            <div className="text-sm text-neutral-600">Minutes</div>
-          </div>
-          <div className="bg-white/80 p-3 rounded-lg">
-            <div className="text-2xl font-bold text-red-600">{timeLeft.seconds}</div>
-            <div className="text-sm text-neutral-600">Seconds</div>
-          </div>
-        </div>
-        
-        <div className="text-center text-sm text-neutral-600 mt-3">
-          Until {format(state.countdownTimer.endDate, 'MMM dd, yyyy')}
+        <div className={`grid ${getGridLayout()} gap-2`}>
+          {state.countdownTimers.map((timer) => (
+            useUltraCompact ? (
+              <UltraCompactTimer key={timer.id} timer={timer} />
+            ) : (
+              <CompactCountdownTimer key={timer.id} timer={timer} />
+            )
+          ))}
         </div>
       </div>
     );
   };
 
-  const StudyTimeDisplay: React.FC = () => {
+  const StudyAnalyticsSection: React.FC = () => {
+    const dailyData = getDailyStudyData(state, 14);
+    const statistics = getStudyStatistics(state);
+
+    const chartData = {
+      labels: dailyData.map(d => d.date),
+      datasets: [
+        {
+          label: 'Daily Study Time',
+          data: dailyData.map(d => Math.round(d.studyTime / 60 * 10) / 10), // Convert to hours with 1 decimal
+          borderColor: 'rgb(234, 179, 8)', // primary-500
+          backgroundColor: 'rgba(234, 179, 8, 0.1)', // primary-500 with transparency
+          fill: true,
+          tension: 0.4,
+          pointBackgroundColor: 'rgb(234, 179, 8)',
+          pointBorderColor: 'rgb(161, 98, 7)', // primary-600
+          pointBorderWidth: 2,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+        },
+      ],
+    };
+
+    const chartOptions = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false, // Hide legend for cleaner look
+        },
+        title: {
+          display: false,
+        },
+        tooltip: {
+          callbacks: {
+            label: (context: any) => {
+              const hours = context.parsed.y;
+              const minutes = Math.round((hours % 1) * 60);
+              const fullHours = Math.floor(hours);
+              return `${fullHours}h ${minutes}m study time`;
+            },
+          },
+        },
+      },
+      scales: {
+        y: {
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: 'Hours',
+            color: 'rgb(115, 115, 115)', // neutral-500
+          },
+          grid: {
+            color: 'rgba(115, 115, 115, 0.1)',
+          },
+          ticks: {
+            color: 'rgb(115, 115, 115)',
+          },
+        },
+        x: {
+          grid: {
+            display: false,
+          },
+          ticks: {
+            color: 'rgb(115, 115, 115)',
+            maxTicksLimit: 7, // Show fewer labels for cleaner look
+          },
+        },
+      },
+    };
+
     return (
-      <div className="card bg-gradient-to-r from-primary-100 to-warm-100 border-primary-300">
-        <div className="flex items-center space-x-4">
-          <div className="p-3 bg-primary-600 rounded-lg">
-            <BookOpen className="text-white" size={24} />
-          </div>
-          <div>
-            <div className="text-2xl font-bold text-primary-800">
-              {formatStudyTime(state.totalStudyTime)}
+      <div className="card bg-gradient-to-r from-primary-50 to-warm-50 border-primary-200">
+        <div className="grid grid-cols-1 lg:grid-cols-8 gap-6">
+          {/* Left Side: Heading + Chart */}
+          <div className="lg:col-span-6">
+            {/* Heading Section */}
+            <div className="mb-3">
+              <h3 className="text-lg font-bold text-primary-800 flex items-center space-x-2">
+                <BarChart3 className="text-primary-600" size={20} />
+                <span>Study Analytics</span>
+              </h3>
+              <p className="text-primary-700 text-sm">Your learning progress over the last 14 days</p>
             </div>
-            <div className="text-primary-700">Total Study Time</div>
-            <div className="text-sm text-neutral-600">
-              {state.studySessions.length} study sessions completed
+            
+            {/* Chart Section */}
+            <div className="bg-white/60 p-4 rounded-lg border border-primary-200/50">
+              <div className="h-64">
+                <Line data={chartData} options={chartOptions} />
+              </div>
+            </div>
+          </div>
+
+          {/* Right Side: Statistics matching left side height */}
+          <div className="lg:col-span-2">
+            <div className="flex flex-col justify-between space-y-1" style={{ height: '340px' }}>
+              {/* Total Study Time */}
+              <div className="bg-white/60 p-2 rounded-lg border border-primary-200/50 flex-grow flex items-center">
+                <div className="flex items-center space-x-3 w-full">
+                  <div className="p-2 bg-primary-600 rounded-lg shrink-0">
+                    <BookOpen className="text-white" size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-lg font-bold text-primary-800">
+                      {formatStudyTime(statistics.totalStudyTime)}
+                    </div>
+                    <div className="text-primary-700 text-sm">Total Study Time</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Current Streak */}
+              <div className="bg-white/60 p-2 rounded-lg border border-primary-200/50 flex-grow flex items-center">
+                <div className="flex items-center space-x-3 w-full">
+                  <div className="p-2 bg-orange-500 rounded-lg shrink-0">
+                    <Zap className="text-white" size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-lg font-bold text-orange-700">
+                      {statistics.currentStreak} {statistics.currentStreak === 1 ? 'day' : 'days'}
+                    </div>
+                    <div className="text-orange-600 text-sm">Current Streak</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Average Daily Time */}
+              <div className="bg-white/60 p-2 rounded-lg border border-primary-200/50 flex-grow flex items-center">
+                <div className="flex items-center space-x-3 w-full">
+                  <div className="p-2 bg-blue-500 rounded-lg shrink-0">
+                    <TrendingUp className="text-white" size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-lg font-bold text-blue-700">
+                      {formatDuration(statistics.averageDailyTime)}
+                    </div>
+                    <div className="text-blue-600 text-sm">Daily Average</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Task Completion Rate */}
+              <div className="bg-white/60 p-2 rounded-lg border border-primary-200/50 flex-grow flex items-center">
+                <div className="flex items-center space-x-3 w-full">
+                  <div className="p-2 bg-green-500 rounded-lg shrink-0">
+                    <Award className="text-white" size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-lg font-bold text-green-700">
+                      {statistics.taskCompletionRate}%
+                    </div>
+                    <div className="text-green-600 text-sm">Task Success</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sessions Info */}
+              <div className="bg-white/60 p-2 rounded-lg border border-primary-200/50 flex-grow flex items-center">
+                <div className="flex items-center space-x-3 w-full">
+                  <div className="p-2 bg-purple-500 rounded-lg shrink-0">
+                    <Target className="text-white" size={16} />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="text-lg font-bold text-purple-700">
+                      {statistics.totalSessions}
+                    </div>
+                    <div className="text-purple-600 text-sm">
+                      Sessions • Avg {formatDuration(statistics.averageSessionLength)}
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -149,14 +461,14 @@ const Dashboard: React.FC = () => {
   const TaskSummary: React.FC = () => {
     return (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card bg-red-50 border-red-200">
+        <div className="card bg-purple-50 border-purple-200">
           <div className="flex items-center space-x-3">
-            <div className="p-2 bg-red-500 rounded-lg">
+            <div className="p-2 bg-purple-500 rounded-lg">
               <AlertCircle className="text-white" size={20} />
             </div>
             <div>
-              <div className="text-xl font-bold text-red-700">{upcomingReviews.length}</div>
-              <div className="text-red-600 text-sm">Due Reviews</div>
+              <div className="text-xl font-bold text-purple-700">{upcomingRevisions.length}</div>
+              <div className="text-purple-600 text-sm">Due Revisions</div>
             </div>
           </div>
         </div>
@@ -167,8 +479,8 @@ const Dashboard: React.FC = () => {
               <Calendar className="text-white" size={20} />
             </div>
             <div>
-              <div className="text-xl font-bold text-blue-700">{pendingReviews.length}</div>
-              <div className="text-blue-600 text-sm">Scheduled Reviews</div>
+              <div className="text-xl font-bold text-blue-700">{pendingRevisions.length}</div>
+              <div className="text-blue-600 text-sm">Scheduled Revisions</div>
             </div>
           </div>
         </div>
@@ -200,28 +512,28 @@ const Dashboard: React.FC = () => {
     );
   };
 
-  const QuickReviewsList: React.FC = () => {
-    if (upcomingReviews.length === 0) return null;
+  const QuickRevisionsList: React.FC = () => {
+    if (upcomingRevisions.length === 0) return null;
 
     return (
-      <div className="card border-red-200 bg-red-50">
-        <h3 className="text-lg font-bold text-red-800 mb-4 flex items-center space-x-2">
-          <AlertCircle className="text-red-600" size={20} />
-          <span>Reviews Due Today</span>
+      <div className="card border-purple-200 bg-purple-50">
+        <h3 className="text-lg font-bold text-purple-800 mb-3 flex items-center space-x-2">
+          <AlertCircle className="text-purple-600" size={20} />
+          <span>Revisions Due Today</span>
         </h3>
         
-        <div className="space-y-3">
-          {upcomingReviews.slice(0, 5).map((review) => (
+        <div className="space-y-2">
+          {upcomingRevisions.slice(0, 5).map((revision) => (
             <motion.div
-              key={review.id}
+              key={revision.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               className="flex items-center justify-between p-3 bg-white/70 rounded-lg"
             >
               <div>
-                <div className="font-medium text-gray-800">{review.topic}</div>
+                <div className="font-medium text-gray-800">{revision.topic}</div>
                 <div className="text-sm text-gray-600">
-                  Review {review.reviewCount + 1}/8 • Due {format(review.nextReview, 'MMM dd')}
+                  Revision {revision.reviewCount + 1}/8 • Due {format(revision.nextReview, 'MMM dd')}
                 </div>
               </div>
               <div className="text-red-600">
@@ -230,9 +542,9 @@ const Dashboard: React.FC = () => {
             </motion.div>
           ))}
           
-          {upcomingReviews.length > 5 && (
+          {upcomingRevisions.length > 5 && (
             <div className="text-center text-gray-600 text-sm py-2">
-              And {upcomingReviews.length - 5} more reviews due...
+              And {upcomingRevisions.length - 5} more revisions due...
             </div>
           )}
         </div>
@@ -244,19 +556,19 @@ const Dashboard: React.FC = () => {
     if (todayTodos.length === 0) return null;
 
     return (
-      <div className="card">
-        <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center space-x-2">
+      <div className="card border-green-200 bg-green-50">
+        <h3 className="text-lg font-bold text-green-800 mb-3 flex items-center space-x-2">
           <Target className="text-green-600" size={20} />
           <span>Today's Tasks</span>
         </h3>
         
-        <div className="space-y-3">
+        <div className="space-y-2">
           {todayTodos.slice(0, 5).map((todo) => (
             <motion.div
               key={todo.id}
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex items-center space-x-3 p-3 bg-gray-50 rounded-lg"
+              className="flex items-center space-x-3 p-3 bg-white/70 rounded-lg"
             >
               <button
                 onClick={() => dispatch({
@@ -279,7 +591,7 @@ const Dashboard: React.FC = () => {
           ))}
           
           {todayTodos.length > 5 && (
-            <div className="text-center text-gray-600 text-sm py-2">
+            <div className="text-center text-green-600 text-sm py-2">
               And {todayTodos.length - 5} more tasks for today...
             </div>
           )}
@@ -289,7 +601,7 @@ const Dashboard: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
@@ -297,62 +609,66 @@ const Dashboard: React.FC = () => {
           <p className="text-gray-600">Welcome back! Here's your study progress overview.</p>
         </div>
         
-        {!state.countdownTimer && (
-          <button
-            onClick={() => setIsCountdownModalOpen(true)}
-            className="btn-primary flex items-center space-x-2"
-          >
-            <Clock size={20} />
-            <span>Set Deadline</span>
-          </button>
-        )}
+        <button
+          onClick={() => setIsCountdownModalOpen(true)}
+          className="btn-primary flex items-center space-x-2"
+        >
+          <Clock size={20} />
+          <span>Add Deadline</span>
+        </button>
       </div>
-
-      {/* Study Time Display */}
-      <StudyTimeDisplay />
-
-      {/* Countdown Timer */}
-      <CountdownDisplay />
 
       {/* Task Summary */}
       <TaskSummary />
 
-      {/* Content Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <QuickReviewsList />
-        <TodayTasksList />
-      </div>
+      {/* Study Analytics Section */}
+      <StudyAnalyticsSection />
 
-      {/* Upcoming Reviews Preview */}
-      {pendingReviews.length > 0 && (
+      {/* Countdown Timers */}
+      <CountdownTimersDisplay />
+
+      {/* Content Grid - Adaptive Layout */}
+      {(upcomingRevisions.length > 0 || todayTodos.length > 0) && (
+        <div className={`grid gap-4 ${
+          upcomingRevisions.length > 0 && todayTodos.length > 0 
+            ? 'grid-cols-1 lg:grid-cols-2' 
+            : 'grid-cols-1'
+        }`}>
+          <QuickRevisionsList />
+          <TodayTasksList />
+        </div>
+      )}
+
+      {/* Upcoming Revisions Preview */}
+      {pendingRevisions.length > 0 && (
         <div className="card">
-          <h3 className="text-lg font-bold text-gray-800 mb-4 flex items-center space-x-2">
+          <h3 className="text-lg font-bold text-gray-800 mb-3 flex items-center space-x-2">
             <Calendar className="text-blue-600" size={20} />
-            <span>Upcoming Reviews</span>
+            <span>Upcoming Revisions</span>
           </h3>
           
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {pendingReviews.slice(0, 6).map((review) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {pendingRevisions.slice(0, 6).map((revision) => (
               <motion.div
-                key={review.id}
+                key={revision.id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 className="p-3 bg-blue-50 rounded-lg border-l-4 border-blue-500"
               >
-                <div className="font-medium text-gray-800">{review.topic}</div>
+                <div className="font-medium text-gray-800">{revision.topic}</div>
                 <div className="text-sm text-gray-600 mt-1">
-                  Review {review.reviewCount + 1}/8
+                  Revision {revision.reviewCount + 1}/8
                 </div>
                 <div className="text-sm text-blue-600 mt-1">
-                  {format(review.nextReview, 'MMM dd, yyyy')}
+                  {format(revision.nextReview, 'MMM dd, yyyy')}
                 </div>
               </motion.div>
             ))}
           </div>
           
-          {pendingReviews.length > 6 && (
+          {pendingRevisions.length > 6 && (
             <div className="text-center text-gray-600 text-sm py-2 mt-4">
-              And {pendingReviews.length - 6} more scheduled reviews...
+              And {pendingRevisions.length - 6} more scheduled revisions...
             </div>
           )}
         </div>
@@ -375,7 +691,7 @@ const Dashboard: React.FC = () => {
               className="card max-w-md w-full mx-4"
               onClick={(e) => e.stopPropagation()}
             >
-              <h3 className="text-lg font-bold mb-4">Set Deadline Timer</h3>
+              <h3 className="text-lg font-bold mb-4">Add New Deadline</h3>
               
               <div className="space-y-4">
                 <div>
@@ -418,11 +734,11 @@ const Dashboard: React.FC = () => {
 
                 <div className="flex space-x-3">
                   <button
-                    onClick={setCountdownTimer}
+                    onClick={addCountdownTimer}
                     className="btn-primary flex-1"
                     disabled={!countdownForm.title || !countdownForm.endDate}
                   >
-                    Set Timer
+                    Add Deadline
                   </button>
                   <button
                     onClick={() => {
@@ -441,7 +757,7 @@ const Dashboard: React.FC = () => {
       </AnimatePresence>
 
       {/* Empty State */}
-      {upcomingReviews.length === 0 && todayTodos.length === 0 && pendingReviews.length === 0 && (
+      {upcomingRevisions.length === 0 && todayTodos.length === 0 && pendingRevisions.length === 0 && (
         <div className="card text-center py-12">
           <BookOpen className="mx-auto mb-4 text-gray-400" size={48} />
           <h3 className="text-lg font-medium text-gray-800 mb-2">Ready to Start Studying!</h3>

@@ -15,7 +15,8 @@ type AppAction =
   | { type: 'ADD_CLAT_MOCK'; payload: CLATMockData }
   | { type: 'ADD_STUDY_SESSION'; payload: StudySession }
   | { type: 'ADD_POMODORO_CYCLE'; payload: PomodoroCycle }
-  | { type: 'SET_COUNTDOWN_TIMER'; payload: CountdownTimer | null }
+  | { type: 'ADD_COUNTDOWN_TIMER'; payload: CountdownTimer }
+  | { type: 'DELETE_COUNTDOWN_TIMER'; payload: string }
   | { type: 'INCREMENT_STUDY_TIME'; payload: number }
   | { type: 'LOAD_STATE'; payload: AppState };
 
@@ -81,10 +82,15 @@ const appReducer = (state: AppState, action: AppAction): AppState => {
         ...state,
         pomodoroCycles: [...state.pomodoroCycles, action.payload],
       };
-    case 'SET_COUNTDOWN_TIMER':
+    case 'ADD_COUNTDOWN_TIMER':
       return {
         ...state,
-        countdownTimer: action.payload,
+        countdownTimers: [...state.countdownTimers, action.payload],
+      };
+    case 'DELETE_COUNTDOWN_TIMER':
+      return {
+        ...state,
+        countdownTimers: state.countdownTimers.filter(timer => timer.id !== action.payload),
       };
     case 'INCREMENT_STUDY_TIME':
       return {
