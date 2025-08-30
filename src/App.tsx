@@ -81,8 +81,13 @@ const App: React.FC = () => {
             ? 'bg-primary-600 text-white shadow-warm'
             : 'text-neutral-700 hover:bg-primary-100 hover:text-primary-800'
         }`}
-        whileHover={{ scale: 1.02 }}
-        whileTap={{ scale: 0.98 }}
+        whileHover={{ scale: 1.01 }}
+        whileTap={{ scale: 0.99 }}
+        transition={{
+          type: "tween",
+          ease: "easeInOut",
+          duration: 0.15
+        }}
       >
         <Icon size={20} />
         <span className="font-medium">{item.name}</span>
@@ -100,6 +105,11 @@ const App: React.FC = () => {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
+              transition={{
+                type: "tween",
+                ease: "easeInOut",
+                duration: 0.3
+              }}
               className="fixed inset-0 bg-black bg-opacity-50 lg:hidden z-40"
               onClick={() => setIsSidebarOpen(false)}
             />
@@ -112,7 +122,12 @@ const App: React.FC = () => {
           animate={{
             x: isDesktop ? 0 : (isSidebarOpen ? 0 : -320),
           }}
-          className={`${isDesktop ? 'relative' : 'fixed top-0 left-0 z-50'} h-screen w-80 bg-white/95 backdrop-blur-sm border-r border-primary-200 shadow-warm overflow-y-auto`}
+          transition={{
+            type: "tween",
+            ease: "easeInOut",
+            duration: 0.3
+          }}
+          className={`fixed top-0 left-0 z-50 h-screen w-80 bg-white/95 backdrop-blur-sm border-r border-primary-200 shadow-warm overflow-y-auto`}
         >
           <div className="p-6">
             {/* Header */}
@@ -163,7 +178,7 @@ const App: React.FC = () => {
         </motion.aside>
 
         {/* Main Content */}
-        <div className="flex-1 flex flex-col">
+        <div className={`flex-1 flex flex-col ${isDesktop ? 'ml-80' : ''}`}>
           {/* Top Navigation */}
           <header className="bg-white/90 backdrop-blur-sm border-b border-neutral-200 px-6 py-4">
             <div className="flex items-center justify-between">
