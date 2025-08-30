@@ -10,10 +10,11 @@ export const calculateNextReview = (studyDate: Date, reviewCount: number): Date 
   return addDays(studyDate, daysToAdd);
 };
 
-export const createSpacedRepetitionItem = (topic: string, studyDate: Date): SpacedRepetitionItem => {
+export const createSpacedRepetitionItem = (topic: string, studyDate: Date, notes?: string): SpacedRepetitionItem => {
   return {
     id: Date.now().toString(),
     topic,
+    notes,
     studyDate,
     nextReview: calculateNextReview(studyDate, 0),
     reviewCount: 0,

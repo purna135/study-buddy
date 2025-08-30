@@ -9,6 +9,7 @@ export interface PomodoroSettings {
 export interface SpacedRepetitionItem {
   id: string;
   topic: string;
+  notes?: string;
   studyDate: Date;
   nextReview: Date;
   reviewCount: number;
