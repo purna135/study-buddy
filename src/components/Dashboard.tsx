@@ -99,25 +99,25 @@ const Dashboard: React.FC = () => {
         </div>
         
         <div className="grid grid-cols-4 gap-4 text-center">
-          <div className="bg-white/70 p-3 rounded-lg">
+          <div className="bg-white/80 p-3 rounded-lg">
             <div className="text-2xl font-bold text-red-600">{timeLeft.days}</div>
-            <div className="text-sm text-gray-600">Days</div>
+            <div className="text-sm text-neutral-600">Days</div>
           </div>
-          <div className="bg-white/70 p-3 rounded-lg">
+          <div className="bg-white/80 p-3 rounded-lg">
             <div className="text-2xl font-bold text-red-600">{timeLeft.hours}</div>
-            <div className="text-sm text-gray-600">Hours</div>
+            <div className="text-sm text-neutral-600">Hours</div>
           </div>
-          <div className="bg-white/70 p-3 rounded-lg">
+          <div className="bg-white/80 p-3 rounded-lg">
             <div className="text-2xl font-bold text-red-600">{timeLeft.minutes}</div>
-            <div className="text-sm text-gray-600">Minutes</div>
+            <div className="text-sm text-neutral-600">Minutes</div>
           </div>
-          <div className="bg-white/70 p-3 rounded-lg">
+          <div className="bg-white/80 p-3 rounded-lg">
             <div className="text-2xl font-bold text-red-600">{timeLeft.seconds}</div>
-            <div className="text-sm text-gray-600">Seconds</div>
+            <div className="text-sm text-neutral-600">Seconds</div>
           </div>
         </div>
         
-        <div className="text-center text-sm text-gray-600 mt-3">
+        <div className="text-center text-sm text-neutral-600 mt-3">
           Until {format(state.countdownTimer.endDate, 'MMM dd, yyyy')}
         </div>
       </div>
@@ -126,17 +126,17 @@ const Dashboard: React.FC = () => {
 
   const StudyTimeDisplay: React.FC = () => {
     return (
-      <div className="card bg-gradient-to-r from-primary-50 to-warm-50 border-primary-200">
+      <div className="card bg-gradient-to-r from-primary-100 to-warm-100 border-primary-300">
         <div className="flex items-center space-x-4">
-          <div className="p-3 bg-primary-500 rounded-lg">
+          <div className="p-3 bg-primary-600 rounded-lg">
             <BookOpen className="text-white" size={24} />
           </div>
           <div>
-            <div className="text-2xl font-bold text-primary-700">
+            <div className="text-2xl font-bold text-primary-800">
               {formatStudyTime(state.totalStudyTime)}
             </div>
-            <div className="text-primary-600">Total Study Time</div>
-            <div className="text-sm text-gray-600">
+            <div className="text-primary-700">Total Study Time</div>
+            <div className="text-sm text-neutral-600">
               {state.studySessions.length} study sessions completed
             </div>
           </div>

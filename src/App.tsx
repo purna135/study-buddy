@@ -78,8 +78,8 @@ const App: React.FC = () => {
         onClick={onClick}
         className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-all duration-200 ${
           isActive
-            ? 'bg-primary-500 text-white shadow-warm'
-            : 'text-gray-600 hover:bg-primary-100 hover:text-primary-700'
+            ? 'bg-primary-600 text-white shadow-warm'
+            : 'text-neutral-700 hover:bg-primary-100 hover:text-primary-800'
         }`}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.98 }}
@@ -92,7 +92,7 @@ const App: React.FC = () => {
 
   return (
     <AppProvider>
-      <div className={`min-h-screen bg-gradient-to-br from-primary-50 to-warm-100 ${isDesktop ? 'flex' : ''}`}>
+      <div className={`min-h-screen bg-gradient-to-br from-warm-50 to-warm-100 ${isDesktop ? 'flex' : ''}`}>
         {/* Mobile sidebar backdrop */}
         <AnimatePresence>
           {isSidebarOpen && (
@@ -112,24 +112,24 @@ const App: React.FC = () => {
           animate={{
             x: isDesktop ? 0 : (isSidebarOpen ? 0 : -320),
           }}
-          className={`${isDesktop ? 'relative' : 'fixed top-0 left-0 z-50'} h-full w-80 bg-white/90 backdrop-blur-sm border-r border-primary-200 shadow-warm`}
+          className={`${isDesktop ? 'relative' : 'fixed top-0 left-0 z-50'} h-screen w-80 bg-white/95 backdrop-blur-sm border-r border-primary-200 shadow-warm overflow-y-auto`}
         >
           <div className="p-6">
             {/* Header */}
             <div className="flex items-center justify-between mb-8">
               <div className="flex items-center space-x-3">
-                <div className="p-2 bg-primary-500 rounded-lg">
+                <div className="p-2 bg-primary-600 rounded-lg">
                   <BookOpen className="text-white" size={24} />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-gray-800">Study Companion</h1>
-                  <p className="text-sm text-gray-600">Your personal study assistant</p>
+                  <h1 className="text-xl font-bold text-neutral-800">Study Companion</h1>
+                  <p className="text-sm text-neutral-600">Your personal study assistant</p>
                 </div>
               </div>
               
               <button
                 onClick={() => setIsSidebarOpen(false)}
-                className="lg:hidden p-2 text-gray-600 hover:text-gray-800"
+                className="lg:hidden p-2 text-neutral-600 hover:text-neutral-800"
               >
                 <X size={20} />
               </button>
@@ -152,9 +152,9 @@ const App: React.FC = () => {
 
             {/* Footer */}
             <div className="absolute bottom-6 left-6 right-6">
-              <div className="bg-primary-50 p-4 rounded-lg border border-primary-200">
-                <p className="text-sm text-primary-700 font-medium mb-2">Study Smart, Not Hard</p>
-                <p className="text-xs text-primary-600">
+              <div className="bg-primary-100 p-4 rounded-lg border border-primary-200/60">
+                <p className="text-sm text-primary-800 font-medium mb-2">Study Smart, Not Hard</p>
+                <p className="text-xs text-primary-700">
                   Stay consistent with your spaced repetition schedule and track your progress.
                 </p>
               </div>
@@ -165,17 +165,17 @@ const App: React.FC = () => {
         {/* Main Content */}
         <div className="flex-1 flex flex-col">
           {/* Top Navigation */}
-          <header className="bg-white/80 backdrop-blur-sm border-b border-primary-200 px-6 py-4">
+          <header className="bg-white/90 backdrop-blur-sm border-b border-neutral-200 px-6 py-4">
             <div className="flex items-center justify-between">
               <button
                 onClick={() => setIsSidebarOpen(true)}
-                className="lg:hidden p-2 text-gray-600 hover:text-gray-800"
+                className="lg:hidden p-2 text-neutral-600 hover:text-neutral-800"
               >
                 <Menu size={20} />
               </button>
               
               <div className="lg:hidden">
-                <h2 className="text-lg font-semibold text-gray-800 capitalize">
+                <h2 className="text-lg font-semibold text-neutral-800 capitalize">
                   {activeTab.replace('-', ' ')}
                 </h2>
               </div>

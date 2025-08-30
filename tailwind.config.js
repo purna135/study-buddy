@@ -13,22 +13,34 @@ module.exports = {
           300: '#ffecbd',
           400: '#ffe4a4',
           500: '#ffdc8b', // Main butter yellow
-          600: '#f5c842',
-          700: '#daa520',
+          600: '#f0c142',
+          700: '#d4a017', // Darker for better text contrast
           800: '#b8941a',
-          900: '#967714',
+          900: '#8b7214', // Much darker for text
         },
         warm: {
           50: '#fefdf8',
           100: '#fdfaf0',
           200: '#faf5e1',
-          300: '#f7f0d2',
-          400: '#f4ebc3',
-          500: '#f1e6b4',
-          600: '#ebe0a5',
-          700: '#e5da96',
-          800: '#dfd487',
-          900: '#d9ce78',
+          300: '#f5eed0', // Slightly more muted
+          400: '#f0e7bf',
+          500: '#ebe0ae',
+          600: '#e3d69d',
+          700: '#d9ca8c',
+          800: '#cfbe7b',
+          900: '#c5b26a',
+        },
+        neutral: {
+          50: '#fafaf9',
+          100: '#f4f4f3',
+          200: '#e5e5e4',
+          300: '#d6d6d5',
+          400: '#a8a8a7',
+          500: '#737372',
+          600: '#525251',
+          700: '#404040',
+          800: '#262626',
+          900: '#171717',
         }
       },
       animation: {
