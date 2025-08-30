@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
-import { AppState, PomodoroSettings, SpacedRepetitionItem, TodoItem, CLATSectionalData, CLATMockData, StudySession, CountdownTimer } from '../types';
+import { AppState, PomodoroSettings, SpacedRepetitionItem, TodoItem, CLATSectionalData, CLATMockData, StudySession, PomodoroCycle, CountdownTimer } from '../types';
 import { loadState, saveState } from '../utils/storage';
 import { addMinutes } from 'date-fns';
 
@@ -14,6 +14,7 @@ type AppAction =
   | { type: 'ADD_CLAT_SECTIONAL'; payload: CLATSectionalData }
   | { type: 'ADD_CLAT_MOCK'; payload: CLATMockData }
   | { type: 'ADD_STUDY_SESSION'; payload: StudySession }
+  | { type: 'ADD_POMODORO_CYCLE'; payload: PomodoroCycle }
   | { type: 'SET_COUNTDOWN_TIMER'; payload: CountdownTimer | null }
   | { type: 'INCREMENT_STUDY_TIME'; payload: number }
   | { type: 'LOAD_STATE'; payload: AppState };
@@ -74,6 +75,11 @@ const appReducer = (state: AppState, action: AppAction): AppState => {
         ...state,
         studySessions: [...state.studySessions, action.payload],
         totalStudyTime: state.totalStudyTime + action.payload.duration,
+      };
+    case 'ADD_POMODORO_CYCLE':
+      return {
+        ...state,
+        pomodoroCycles: [...state.pomodoroCycles, action.payload],
       };
     case 'SET_COUNTDOWN_TIMER':
       return {

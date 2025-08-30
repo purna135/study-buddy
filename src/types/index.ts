@@ -4,6 +4,8 @@ export interface PomodoroSettings {
   isActive: boolean;
   isBreak: boolean;
   timeLeft: number;
+  soundEnabled: boolean;
+  currentTopic: string;
 }
 
 export interface SpacedRepetitionItem {
@@ -66,6 +68,15 @@ export interface StudySession {
   date: Date;
   duration: number; // in minutes
   type: 'pomodoro' | 'free-study';
+  topic?: string;
+}
+
+export interface PomodoroCycle {
+  id: string;
+  date: Date;
+  topic: string;
+  totalDuration: number; // total study time in minutes (4 sessions)
+  completedSessions: number;
 }
 
 export interface CountdownTimer {
@@ -81,6 +92,7 @@ export interface AppState {
   clatSectional: CLATSectionalData[];
   clatMock: CLATMockData[];
   studySessions: StudySession[];
+  pomodoroCycles: PomodoroCycle[];
   countdownTimer: CountdownTimer | null;
   totalStudyTime: number; // in minutes
 }

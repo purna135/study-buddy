@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Play, Pause, RotateCcw, Settings, Droplets } from 'lucide-react';
+import { Play, Pause, RotateCcw, Settings, Droplets, Volume2, VolumeX, Edit3 } from 'lucide-react';
+import { format } from 'date-fns';
 import { useApp } from '../contexts/AppContext';
+import { playSessionComplete, playBreakComplete, playCycleComplete } from '../utils/sound';
 
 const PomodoroTimer: React.FC = () => {
   const { state, dispatch } = useApp();
@@ -10,6 +12,13 @@ const PomodoroTimer: React.FC = () => {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [newDuration, setNewDuration] = useState(pomodoro.studyDuration);
   const [showHydrationReminder, setShowHydrationReminder] = useState(false);
+  const [isEditingTopic, setIsEditingTopic] = useState(false);
+  const [topicInput, setTopicInput] = useState(pomodoro.currentTopic);
+  const [currentCycle, setCurrentCycle] = useState<{
+    sessions: number;
+    totalDuration: number;
+    startTime: Date;
+  } | null>(null);
 
   const calculateBreakDuration = useCallback((studyDuration: number, sessionCount: number): number => {
     if (sessionCount === 4) {
@@ -35,11 +44,20 @@ const PomodoroTimer: React.FC = () => {
   }, [pomodoro.isBreak, pomodoro.studyDuration, pomodoro.currentSession, dispatch, calculateBreakDuration]);
 
   const startTimer = useCallback(() => {
+    // Initialize cycle tracking if starting a new study session
+    if (!pomodoro.isBreak && pomodoro.currentSession === 1 && !currentCycle) {
+      setCurrentCycle({
+        sessions: 0,
+        totalDuration: 0,
+        startTime: new Date(),
+      });
+    }
+    
     dispatch({
       type: 'SET_POMODORO',
       payload: { isActive: true },
     });
-  }, [dispatch]);
+  }, [dispatch, pomodoro.isBreak, pomodoro.currentSession, currentCycle]);
 
   const pauseTimer = useCallback(() => {
     dispatch({
@@ -51,6 +69,7 @@ const PomodoroTimer: React.FC = () => {
   const completeSession = useCallback(() => {
     let nextSession = pomodoro.currentSession;
     let isBreak = !pomodoro.isBreak;
+    let isCycleComplete = false;
 
     if (!pomodoro.isBreak) {
       // Completed a study session
@@ -61,13 +80,54 @@ const PomodoroTimer: React.FC = () => {
           date: new Date(),
           duration: pomodoro.studyDuration,
           type: 'pomodoro',
+          topic: pomodoro.currentTopic,
         },
       });
+      
+      // Update cycle tracking
+      if (currentCycle) {
+        const updatedCycle = {
+          ...currentCycle,
+          sessions: currentCycle.sessions + 1,
+          totalDuration: currentCycle.totalDuration + pomodoro.studyDuration,
+        };
+        setCurrentCycle(updatedCycle);
+
+        // Check if 4 sessions completed
+        if (updatedCycle.sessions === 4) {
+          // Add completed pomodoro cycle
+          dispatch({
+            type: 'ADD_POMODORO_CYCLE',
+            payload: {
+              id: Date.now().toString(),
+              date: updatedCycle.startTime,
+              topic: pomodoro.currentTopic,
+              totalDuration: updatedCycle.totalDuration,
+              completedSessions: 4,
+            },
+          });
+          setCurrentCycle(null); // Reset cycle tracking
+          isCycleComplete = true;
+        }
+      }
+      
+      // Play appropriate sound for study session completion
+      if (pomodoro.soundEnabled) {
+        if (isCycleComplete) {
+          playCycleComplete(); // Special celebration sound for completing full cycle!
+        } else {
+          playSessionComplete(); // Regular study session completion
+        }
+      }
       
       // Show hydration reminder
       setShowHydrationReminder(true);
     } else {
       // Completed a break
+      if (pomodoro.soundEnabled) {
+        playBreakComplete(); // Gentle sound for break completion
+      }
+      
       if (pomodoro.currentSession === 4) {
         // Reset to session 1 after long break
         nextSession = 1;
@@ -92,7 +152,7 @@ const PomodoroTimer: React.FC = () => {
         isActive: false,
       },
     });
-  }, [pomodoro, dispatch, calculateBreakDuration]);
+  }, [pomodoro, dispatch, calculateBreakDuration, currentCycle]);
 
   // Timer effect
   useEffect(() => {
@@ -139,25 +199,110 @@ const PomodoroTimer: React.FC = () => {
       },
     });
     setIsSettingsOpen(false);
+    setCurrentCycle(null); // Reset cycle when changing settings
   };
+
+  const toggleSound = useCallback(() => {
+    const newSoundState = !pomodoro.soundEnabled;
+    dispatch({
+      type: 'SET_POMODORO',
+      payload: { soundEnabled: newSoundState },
+    });
+    
+    // Play a preview sound when enabling to show the improvement
+    if (newSoundState) {
+      setTimeout(() => {
+        playSessionComplete(); // Preview the beautiful new sound!
+      }, 100);
+    }
+  }, [dispatch, pomodoro.soundEnabled]);
+
+  const saveTopic = useCallback(() => {
+    const newTopic = topicInput.trim() || 'Study Session';
+    dispatch({
+      type: 'SET_POMODORO',
+      payload: { currentTopic: newTopic },
+    });
+    setTopicInput(newTopic);
+    setIsEditingTopic(false);
+  }, [dispatch, topicInput]);
+
+  const cancelTopicEdit = useCallback(() => {
+    setTopicInput(pomodoro.currentTopic);
+    setIsEditingTopic(false);
+  }, [pomodoro.currentTopic]);
 
   const circumference = 2 * Math.PI * 90;
   const strokeDasharray = circumference;
   const strokeDashoffset = circumference - (getProgress() / 100) * circumference;
 
   return (
-    <div className="card max-w-md mx-auto">
-      <div className="text-center">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-2xl font-bold text-gray-800">
-            {pomodoro.isBreak ? 'Break Time' : 'Focus Time'}
-          </h2>
-          <button
-            onClick={() => setIsSettingsOpen(true)}
-            className="p-2 text-gray-600 hover:text-primary-600 transition-colors"
-          >
-            <Settings size={20} />
-          </button>
+    <div className="space-y-6">
+      <div className="card max-w-md mx-auto">
+        <div className="text-center">
+          <div className="flex justify-between items-center mb-4">
+            <h2 className="text-2xl font-bold text-gray-800">
+              {pomodoro.isBreak ? 'Break Time' : 'Focus Time'}
+            </h2>
+            <div className="flex items-center space-x-2">
+              <button
+                onClick={toggleSound}
+                className={`p-2 transition-colors ${
+                  pomodoro.soundEnabled 
+                    ? 'text-primary-600 hover:text-primary-700' 
+                    : 'text-gray-400 hover:text-gray-500'
+                }`}
+              >
+                {pomodoro.soundEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
+              </button>
+              <button
+                onClick={() => setIsSettingsOpen(true)}
+                className="p-2 text-gray-600 hover:text-primary-600 transition-colors"
+              >
+                <Settings size={20} />
+              </button>
+            </div>
+          </div>
+
+          {/* Topic Display/Edit */}
+          <div className="mb-6">
+            {isEditingTopic ? (
+              <div className="flex items-center space-x-2 justify-center">
+                <input
+                  type="text"
+                  value={topicInput}
+                  onChange={(e) => setTopicInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') saveTopic();
+                    if (e.key === 'Escape') cancelTopicEdit();
+                  }}
+                  className="input-field text-center text-lg font-medium"
+                  placeholder="Study Session"
+                  autoFocus
+                />
+                <button
+                  onClick={saveTopic}
+                  className="text-green-600 hover:text-green-700"
+                >
+                  ✓
+                </button>
+                <button
+                  onClick={cancelTopicEdit}
+                  className="text-red-600 hover:text-red-700"
+                >
+                  ✕
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => setIsEditingTopic(true)}
+                className="flex items-center justify-center space-x-2 mx-auto text-lg font-medium text-gray-700 hover:text-primary-600 transition-colors group"
+              >
+                <span>{pomodoro.currentTopic}</span>
+                <Edit3 size={16} className="opacity-0 group-hover:opacity-100 transition-opacity" />
+              </button>
+            )}
+          </div>
         </div>
 
         {/* Circular Progress */}
@@ -323,6 +468,49 @@ const PomodoroTimer: React.FC = () => {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Pomodoro Session History */}
+      {state.pomodoroCycles.length > 0 && (
+        <div className="card max-w-4xl mx-auto">
+          <h3 className="text-xl font-bold text-neutral-800 mb-4 flex items-center space-x-2">
+            <Play className="text-primary-600" size={20} />
+            <span>Completed Pomodoro Cycles</span>
+          </h3>
+          <div className="space-y-3">
+            {state.pomodoroCycles.slice(-5).reverse().map((cycle) => (
+              <motion.div
+                key={cycle.id}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="p-4 bg-gradient-to-r from-primary-50 to-primary-100 rounded-lg border border-primary-200"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex-1">
+                    <div className="flex items-center space-x-3">
+                      <div className="font-medium text-neutral-800">{cycle.topic}</div>
+                      <div className="text-sm text-neutral-600">
+                        {format(cycle.date, 'MMM dd, yyyy • h:mm a')}
+                      </div>
+                    </div>
+                    <div className="text-sm text-neutral-600 mt-1">
+                      {cycle.completedSessions} sessions • {cycle.totalDuration} minutes total
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-lg font-bold text-primary-600">{cycle.totalDuration}m</div>
+                    <div className="text-xs text-neutral-500">Study Time</div>
+                  </div>
+                </div>
+              </motion.div>
+            ))}
+          </div>
+          {state.pomodoroCycles.length > 5 && (
+            <div className="text-center mt-3 text-neutral-500 text-sm">
+              Showing latest 5 cycles • {state.pomodoroCycles.length} total completed
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

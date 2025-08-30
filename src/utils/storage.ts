@@ -9,12 +9,15 @@ const defaultState: AppState = {
     isActive: false,
     isBreak: false,
     timeLeft: 25 * 60,
+    soundEnabled: true,
+    currentTopic: 'Study Session',
   },
   spacedRepetition: [],
   todos: [],
   clatSectional: [],
   clatMock: [],
   studySessions: [],
+  pomodoroCycles: [],
   countdownTimer: null,
   totalStudyTime: 0,
 };
@@ -54,6 +57,12 @@ export const loadState = (): AppState => {
       }
       if (parsed.studySessions) {
         parsed.studySessions = parsed.studySessions.map((item: any) => ({
+          ...item,
+          date: new Date(item.date),
+        }));
+      }
+      if (parsed.pomodoroCycles) {
+        parsed.pomodoroCycles = parsed.pomodoroCycles.map((item: any) => ({
           ...item,
           date: new Date(item.date),
         }));
