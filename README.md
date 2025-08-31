@@ -59,7 +59,7 @@ A comprehensive study webapp built with React and TypeScript, designed to help y
 1. **Clone the repository**
    ```bash
    git clone <your-repo-url>
-   cd study-companion
+   cd study-buddy
    ```
 
 2. **Install dependencies**

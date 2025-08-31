@@ -1,6 +1,6 @@
 import { AppState } from '../types';
 
-const STORAGE_KEY = 'study-companion-data';
+const STORAGE_KEY = 'study-buddy-data';
 
 const defaultState: AppState = {
   pomodoro: {
