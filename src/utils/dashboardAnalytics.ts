@@ -21,11 +21,10 @@ export interface StudyStatistics {
 
 // Get daily study data for the last N days
 export const getDailyStudyData = (state: AppState, days: number = 14): DailyStudyData[] => {
-  const today = new Date();
-  
-  const dailyData: DailyStudyData[] = [];
+  const today = startOfDay(new Date());
   
   // Initialize array with empty data for each day
+  const dailyData: DailyStudyData[] = [];
   for (let i = 0; i < days; i++) {
     const date = subDays(today, days - 1 - i);
     dailyData.push({
@@ -39,16 +38,19 @@ export const getDailyStudyData = (state: AppState, days: number = 14): DailyStud
   // Aggregate study sessions by day
   state.studySessions.forEach(session => {
     const sessionDate = startOfDay(session.date);
-    const dayIndex = dailyData.findIndex(day => {
-      const dayDate = startOfDay(subDays(today, days - 1 - dailyData.indexOf(day)));
-      return dayDate.getTime() === sessionDate.getTime();
-    });
     
-    if (dayIndex >= 0) {
-      dailyData[dayIndex].studyTime += session.duration;
-      dailyData[dayIndex].sessions += 1;
-      if (session.type === 'pomodoro') {
-        dailyData[dayIndex].pomodoroSessions += 1;
+    // Find which day this session belongs to
+    for (let i = 0; i < days; i++) {
+      const dayDate = subDays(today, days - 1 - i);
+      const dayStart = startOfDay(dayDate);
+      
+      if (sessionDate.getTime() === dayStart.getTime()) {
+        dailyData[i].studyTime += session.duration;
+        dailyData[i].sessions += 1;
+        if (session.type === 'pomodoro') {
+          dailyData[i].pomodoroSessions += 1;
+        }
+        break; // Found the day, stop looking
       }
     }
   });
@@ -112,7 +114,10 @@ export const calculateTaskCompletionRate = (state: AppState): number => {
 
 // Calculate average daily study time for the last 30 days
 export const calculateAverageDailyTime = (state: AppState): number => {
-  const thirtyDaysAgo = subDays(new Date(), 30);
+  if (state.studySessions.length === 0) return 0;
+  
+  const today = new Date();
+  const thirtyDaysAgo = subDays(today, 30);
   
   const recentSessions = state.studySessions.filter(session => 
     isAfter(session.date, thirtyDaysAgo)
@@ -121,7 +126,16 @@ export const calculateAverageDailyTime = (state: AppState): number => {
   if (recentSessions.length === 0) return 0;
   
   const totalTime = recentSessions.reduce((sum, session) => sum + session.duration, 0);
-  return Math.round(totalTime / 30); // Average per day over 30 days
+  
+  // Count unique days with study sessions
+  const uniqueDays = new Set(
+    recentSessions.map(session => 
+      format(startOfDay(session.date), 'yyyy-MM-dd')
+    )
+  ).size;
+  
+  // Calculate average per day based on actual study days
+  return Math.round(totalTime / Math.max(uniqueDays, 1));
 };
 
 // Calculate weekly study time (current week)

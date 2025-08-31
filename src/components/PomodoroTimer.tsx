@@ -14,11 +14,8 @@ const PomodoroTimer: React.FC = () => {
   const [showHydrationReminder, setShowHydrationReminder] = useState(false);
   const [isEditingTopic, setIsEditingTopic] = useState(false);
   const [topicInput, setTopicInput] = useState(pomodoro.currentTopic || 'Study Session');
-  const [currentCycle, setCurrentCycle] = useState<{
-    sessions: number;
-    totalDuration: number;
-    startTime: Date;
-  } | null>(null);
+  // Use global state for cycle tracking to persist on refresh
+  const currentCycle = pomodoro.currentCycle;
 
   // Keep topic input in sync with state
   useEffect(() => {
@@ -51,10 +48,15 @@ const PomodoroTimer: React.FC = () => {
   const startTimer = useCallback(() => {
     // Initialize cycle tracking if starting a new study session
     if (!pomodoro.isBreak && pomodoro.currentSession === 1 && !currentCycle) {
-      setCurrentCycle({
-        sessions: 0,
-        totalDuration: 0,
-        startTime: new Date(),
+      dispatch({
+        type: 'SET_POMODORO',
+        payload: {
+          currentCycle: {
+            sessions: 0,
+            totalDuration: 0,
+            startTime: new Date(),
+          },
+        },
       });
     }
     
@@ -96,7 +98,11 @@ const PomodoroTimer: React.FC = () => {
           sessions: currentCycle.sessions + 1,
           totalDuration: currentCycle.totalDuration + pomodoro.studyDuration,
         };
-        setCurrentCycle(updatedCycle);
+        
+        dispatch({
+          type: 'SET_POMODORO',
+          payload: { currentCycle: updatedCycle },
+        });
 
         // Check if 4 sessions completed
         if (updatedCycle.sessions === 4) {
@@ -111,7 +117,10 @@ const PomodoroTimer: React.FC = () => {
               completedSessions: 4,
             },
           });
-          setCurrentCycle(null); // Reset cycle tracking
+          dispatch({
+            type: 'SET_POMODORO',
+            payload: { currentCycle: null },
+          }); // Reset cycle tracking
           isCycleComplete = true;
         }
       }
@@ -204,7 +213,10 @@ const PomodoroTimer: React.FC = () => {
       },
     });
     setIsSettingsOpen(false);
-    setCurrentCycle(null); // Reset cycle when changing settings
+    dispatch({
+      type: 'SET_POMODORO',
+      payload: { currentCycle: null },
+    }); // Reset cycle when changing settings
   };
 
   const toggleSound = useCallback(() => {

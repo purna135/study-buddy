@@ -11,6 +11,7 @@ const defaultState: AppState = {
     timeLeft: 25 * 60,
     soundEnabled: true,
     currentTopic: 'Study Session',
+    currentCycle: null,
   },
   spacedRepetition: [],
   todos: [],
@@ -66,6 +67,10 @@ export const loadState = (): AppState => {
           ...item,
           date: new Date(item.date),
         }));
+      }
+      // Convert currentCycle startTime to Date if it exists
+      if (parsed.pomodoro?.currentCycle?.startTime) {
+        parsed.pomodoro.currentCycle.startTime = new Date(parsed.pomodoro.currentCycle.startTime);
       }
       if (parsed.countdownTimers) {
         parsed.countdownTimers = parsed.countdownTimers.map((timer: any) => ({

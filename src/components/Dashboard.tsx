@@ -396,16 +396,16 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
     );
   };
 
-  const StudyAnalyticsSection: React.FC = () => {
+    const StudyAnalyticsSection: React.FC = () => {
     const dailyData = getDailyStudyData(state, 14);
     const statistics = getStudyStatistics(state);
 
-    const chartData = {
+    const chartData = useMemo(() => ({
       labels: dailyData.map(d => d.date),
       datasets: [
         {
           label: 'Daily Study Time',
-          data: dailyData.map(d => Math.round(d.studyTime / 60 * 10) / 10), // Convert to hours with 1 decimal
+          data: dailyData.map(d => d.studyTime / 60), // Convert to hours
           borderColor: 'rgb(234, 179, 8)', // primary-500
           backgroundColor: 'rgba(234, 179, 8, 0.1)', // primary-500 with transparency
           fill: true,
@@ -417,7 +417,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
           pointHoverRadius: 6,
         },
       ],
-    };
+    }), [dailyData]);
 
     const chartOptions = {
       responsive: true,
@@ -433,8 +433,9 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
           callbacks: {
             label: (context: any) => {
               const hours = context.parsed.y;
-              const minutes = Math.round((hours % 1) * 60);
-              const fullHours = Math.floor(hours);
+              const totalMinutes = Math.round(hours * 60);
+              const fullHours = Math.floor(totalMinutes / 60);
+              const minutes = totalMinutes % 60;
               return `${fullHours}h ${minutes}m study time`;
             },
           },
@@ -453,7 +454,41 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
           },
           ticks: {
             color: 'rgb(115, 115, 115)',
+            callback: function(value: any) {
+              const numValue = Number(value);
+              // For values less than 1 hour, show in minutes
+              if (numValue < 1 && numValue > 0) {
+                const minutes = Math.round(numValue * 60);
+                return `${minutes}m`;
+              }
+              // For 1 hour and above, show in hours (rounded to avoid decimals)
+              if (numValue >= 1) {
+                const roundedHours = Math.round(numValue * 10) / 10; // Round to 1 decimal place
+                return roundedHours % 1 === 0 ? `${Math.round(roundedHours)}h` : `${roundedHours}h`;
+              }
+              return '0';
+            },
+            // Dynamic step size based on data range
+            maxTicksLimit: 8, // Limit number of ticks for clean display
           },
+          afterDataLimits: function(scale: any) {
+            // Dynamic step size and range based on max value
+            const maxValue = scale.max;
+            if (maxValue <= 0.5) {
+              // For sessions up to 30 minutes: show full 30min context with 5-minute intervals
+              scale.options.ticks.stepSize = 0.083; // 5 minutes (5/60)
+              scale.max = 0.5; // Always show up to 30 minutes for context
+            } else if (maxValue <= 2) {
+              // For sessions 30 minutes to 2 hours: 10-minute intervals
+              scale.options.ticks.stepSize = 0.167; // 10 minutes
+            } else if (maxValue <= 6) {
+              // For sessions 2-6 hours: 30-minute intervals  
+              scale.options.ticks.stepSize = 0.5; // 30 minutes
+            } else {
+              // For longer sessions: 1-hour intervals
+              scale.options.ticks.stepSize = 1; // 1 hour
+            }
+          }
         },
         x: {
           grid: {
@@ -650,7 +685,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               <div>
                 <div className="font-medium text-gray-800">{revision.topic}</div>
                 <div className="text-sm text-gray-600">
-                  Revision {revision.reviewCount + 1}/8 • Due {format(revision.nextReview, 'MMM dd')}
+                  Revisions: {revision.reviewCount}/8 • Due {format(revision.nextReview, 'MMM dd')}
                 </div>
               </div>
               <div className="text-red-600">
@@ -803,7 +838,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               >
                 <div className="font-medium text-gray-800">{revision.topic}</div>
                 <div className="text-sm text-gray-600 mt-1">
-                  Revision {revision.reviewCount + 1}/8
+                  Revisions: {revision.reviewCount}/8
                 </div>
                 <div className="text-sm text-blue-600 mt-1">
                   {format(revision.nextReview, 'MMM dd, yyyy')}

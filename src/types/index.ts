@@ -6,6 +6,11 @@ export interface PomodoroSettings {
   timeLeft: number;
   soundEnabled: boolean;
   currentTopic: string;
+  currentCycle?: {
+    sessions: number;
+    totalDuration: number;
+    startTime: Date;
+  } | null;
 }
 
 export interface SpacedRepetitionItem {
