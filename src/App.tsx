@@ -138,7 +138,7 @@ const App: React.FC = () => {
                   <BookOpen className="text-white" size={24} />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-neutral-800">Study Companion</h1>
+                  <h1 className="text-xl font-bold text-neutral-800">Study Buddy</h1>
                   <p className="text-sm text-neutral-600">Your personal study assistant</p>
                 </div>
               </div>

@@ -1,4 +1,4 @@
-# Study Companion 🎓
+# Study Buddy 🎓
 
 A comprehensive study webapp built with React and TypeScript, designed to help you optimize your learning with modern productivity techniques and beautiful UI.
 
