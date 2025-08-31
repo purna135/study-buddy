@@ -1,5 +1,5 @@
 import { AppState } from '../types';
-import { format, subDays, isAfter, isBefore, startOfDay, isToday, isPast } from 'date-fns';
+import { format, subDays, isAfter, isBefore, startOfDay } from 'date-fns';
 
 export interface DailyStudyData {
   date: string;
@@ -22,7 +22,6 @@ export interface StudyStatistics {
 // Get daily study data for the last N days
 export const getDailyStudyData = (state: AppState, days: number = 14): DailyStudyData[] => {
   const today = new Date();
-  const startDate = subDays(today, days - 1);
   
   const dailyData: DailyStudyData[] = [];
   

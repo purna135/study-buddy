@@ -300,8 +300,7 @@ export const getComprehensiveAnalysis = (data: {
   }
 
   // Smart time allocation with reasoning
-  const timeAllocation: { subject: string; percentage: number; reason: string }[] = subjectPerformances.map((subject, index) => {
-    const subjectInfo = subjects[index];
+  const timeAllocation: { subject: string; percentage: number; reason: string }[] = subjectPerformances.map((subject) => {
     let percentage = 20; // Base allocation
     let reason = 'Balanced approach';
     

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { FileText, Clock, Plus, BarChart3, Award } from 'lucide-react';
 import { Line } from 'react-chartjs-2';
@@ -35,15 +35,7 @@ const CLATMockCalculator: React.FC = () => {
     { key: 'quantitativeTechniques', name: 'Quantitative Techniques', color: '#8B5CF6' },
   ] as const;
 
-  const updateOverall = (field: keyof Pick<CLATMockData, 'totalQuestions' | 'attempted' | 'correct' | 'wrong' | 'timeTaken'>, value: number) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value,
-      wrong: field === 'attempted' || field === 'correct' 
-        ? Math.max(0, (field === 'attempted' ? value : prev.attempted) - (field === 'correct' ? value : prev.correct))
-        : field === 'wrong' ? value : prev.wrong,
-    }));
-  };
+
 
   const updateSection = (sectionKey: keyof CLATMockData['sections'], field: keyof SectionResult, value: number) => {
     setFormData(prev => ({
@@ -143,25 +135,42 @@ const CLATMockCalculator: React.FC = () => {
   const getChartData = () => {
     const recentData = state.clatMock.slice(-10);
     
+    // For single entry, add a baseline point to show improvement potential
+    const chartLabels = recentData.length === 1 
+      ? ['Previous', format(recentData[0].date, 'MMM dd')]
+      : recentData.map(d => format(d.date, 'MMM dd'));
+    
+    const scoreData = recentData.length === 1
+      ? [0, calculateMarks(recentData[0].correct, recentData[0].wrong)]
+      : recentData.map(d => calculateMarks(d.correct, d.wrong));
+    
+    const accuracyData = recentData.length === 1
+      ? [0, calculateAccuracy(recentData[0].correct, recentData[0].attempted)]
+      : recentData.map(d => calculateAccuracy(d.correct, d.attempted));
+    
     return {
-      labels: recentData.map(d => format(d.date, 'MMM dd')),
+      labels: chartLabels,
       datasets: [
         {
           label: 'Overall Score',
-          data: recentData.map(d => calculateMarks(d.correct, d.wrong)),
+          data: scoreData,
           borderColor: '#3B82F6',
           backgroundColor: '#3B82F620',
           fill: false,
           tension: 0.4,
+          pointRadius: recentData.length === 1 ? [4, 8] : 4,
+          pointHoverRadius: recentData.length === 1 ? [6, 10] : 6,
         },
         {
           label: 'Accuracy %',
-          data: recentData.map(d => calculateAccuracy(d.correct, d.attempted)),
+          data: accuracyData,
           borderColor: '#10B981',
           backgroundColor: '#10B98120',
           fill: false,
           tension: 0.4,
           yAxisID: 'y1',
+          pointRadius: recentData.length === 1 ? [4, 8] : 4,
+          pointHoverRadius: recentData.length === 1 ? [6, 10] : 6,
         },
       ],
     };
@@ -423,7 +432,7 @@ const CLATMockCalculator: React.FC = () => {
       )}
 
       {/* Chart */}
-      {state.clatMock.length > 1 && (
+      {state.clatMock.length > 0 && (
         <div className="card">
           <h3 className="text-lg font-bold text-neutral-800 mb-4 flex items-center space-x-2">
             <BarChart3 className="text-primary-600" size={20} />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Calculator, Clock, Plus, BarChart3, Target, Award } from 'lucide-react';
 import { Line } from 'react-chartjs-2';
@@ -14,7 +14,7 @@ import {
 } from 'chart.js';
 import { useApp } from '../contexts/AppContext';
 import { CLATSectionalData, SectionResult } from '../types';
-import { calculateMarks, calculateAccuracy, getPerformanceAnalysis, getSectionWiseAnalysis, getComprehensiveAnalysis, formatTime } from '../utils/clatCalculations';
+import { calculateMarks, calculateAccuracy, getSectionWiseAnalysis, getComprehensiveAnalysis, formatTime } from '../utils/clatCalculations';
 import { format } from 'date-fns';
 
 ChartJS.register(
@@ -86,7 +86,7 @@ const CLATSectionalCalculator: React.FC = () => {
       formData.logicalReasoning,
       formData.quantitativeTechniques,
     ].reduce((total, section) => total + section.timeTaken, 0);
-  }, [formData.english.timeTaken, formData.currentAffairs.timeTaken, formData.legalReasoning.timeTaken, formData.logicalReasoning.timeTaken, formData.quantitativeTechniques.timeTaken]);
+  }, [formData.english, formData.currentAffairs, formData.legalReasoning, formData.logicalReasoning, formData.quantitativeTechniques]);
 
   // Only update formData when calculated time actually changes
   React.useEffect(() => {
@@ -167,15 +167,24 @@ const CLATSectionalCalculator: React.FC = () => {
   const getChartData = () => {
     const recentData = state.clatSectional.slice(-10);
     
+    // For single entry, add a baseline point to show improvement potential
+    const chartLabels = recentData.length === 1 
+      ? ['Previous', format(recentData[0].date, 'MMM dd')]
+      : recentData.map(d => format(d.date, 'MMM dd'));
+    
     return {
-      labels: recentData.map(d => format(d.date, 'MMM dd')),
+      labels: chartLabels,
       datasets: sections.map(section => ({
         label: section.name,
-        data: recentData.map(d => calculateMarks(d[section.key].correct, d[section.key].wrong)),
+        data: recentData.length === 1
+          ? [0, calculateMarks(recentData[0][section.key].correct, recentData[0][section.key].wrong)]
+          : recentData.map(d => calculateMarks(d[section.key].correct, d[section.key].wrong)),
         borderColor: section.color,
         backgroundColor: section.color + '20',
         fill: false,
         tension: 0.4,
+        pointRadius: recentData.length === 1 ? [4, 8] : 4,
+        pointHoverRadius: recentData.length === 1 ? [6, 10] : 6,
       })),
     };
   };
@@ -391,7 +400,7 @@ const CLATSectionalCalculator: React.FC = () => {
       )}
 
       {/* Chart */}
-      {state.clatSectional.length > 1 && (
+      {state.clatSectional.length > 0 && (
         <div className="card">
           <h3 className="text-lg font-bold text-neutral-800 mb-4 flex items-center space-x-2">
             <BarChart3 className="text-primary-600" size={20} />
@@ -419,19 +428,7 @@ const CLATSectionalCalculator: React.FC = () => {
             {state.clatSectional.slice(-5).reverse().map((result, index) => {
               const analysis = getSectionWiseAnalysis(result);
               const totalMarks = analysis.reduce((sum, a) => sum + a.marks, 0);
-              const totalAttempted = Object.values(result).reduce((sum, section) => {
-                return typeof section === 'object' && 'attempted' in section ? sum + section.attempted : sum;
-              }, 0);
-              const totalCorrect = Object.values(result).reduce((sum, section) => {
-                return typeof section === 'object' && 'correct' in section ? sum + section.correct : sum;
-              }, 0);
-              const performanceAnalysis = getPerformanceAnalysis(
-                totalCorrect, 
-                totalAttempted, 
-                result.timeTaken, 
-                40, // Total sectional questions (approximately)
-                60  // Target time for sectional (1 hour)
-              );
+
               
               return (
                 <motion.div

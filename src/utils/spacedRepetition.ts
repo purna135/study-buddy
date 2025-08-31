@@ -1,4 +1,4 @@
-import { addDays, isSameDay, isToday, isBefore, isAfter, startOfDay } from 'date-fns';
+import { addDays, isSameDay, startOfDay } from 'date-fns';
 import { SpacedRepetitionItem } from '../types';
 
 // Spaced repetition intervals in days
