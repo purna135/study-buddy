@@ -48,11 +48,11 @@ const convertDbStudySession = (row: any): StudySession => ({
 const convertDbClatSectional = (row: any): CLATSectionalData => ({
   id: row.id,
   date: new Date(row.date),
-  english: JSON.parse(row.english || '{}'),
-  currentAffairs: JSON.parse(row.gk || '{}'),
-  legalReasoning: JSON.parse(row.legal || '{}'),
-  logicalReasoning: JSON.parse(row.logical || '{}'),
-  quantitativeTechniques: JSON.parse(row.quantitative || '{}'),
+  english: row.english || {},
+  currentAffairs: row.gk || {},
+  legalReasoning: row.legal || {},
+  logicalReasoning: row.logical || {},
+  quantitativeTechniques: row.quantitative || {},
   timeTaken: row.time_taken || 0,
 });
 
@@ -65,11 +65,11 @@ const convertDbClatMock = (row: any): CLATMockData => ({
   wrong: row.wrong || 0,
   timeTaken: row.time_taken || 0,
   sections: {
-    english: JSON.parse(row.english || '{}'),
-    currentAffairs: JSON.parse(row.gk || '{}'),
-    legalReasoning: JSON.parse(row.legal || '{}'),
-    logicalReasoning: JSON.parse(row.logical || '{}'),
-    quantitativeTechniques: JSON.parse(row.quantitative || '{}'),
+    english: row.english || {},
+    currentAffairs: row.gk || {},
+    legalReasoning: row.legal || {},
+    logicalReasoning: row.logical || {},
+    quantitativeTechniques: row.quantitative || {},
   },
 });
 
@@ -269,11 +269,11 @@ export class DatabaseService {
       .insert({
         id: data.id,
         date: data.date.toISOString(),
-        english: JSON.stringify(data.english),
-        gk: JSON.stringify(data.currentAffairs),
-        legal: JSON.stringify(data.legalReasoning),
-        logical: JSON.stringify(data.logicalReasoning),
-        quantitative: JSON.stringify(data.quantitativeTechniques),
+        english: data.english,
+        gk: data.currentAffairs,
+        legal: data.legalReasoning,
+        logical: data.logicalReasoning,
+        quantitative: data.quantitativeTechniques,
         time_taken: data.timeTaken,
       });
     
@@ -285,11 +285,11 @@ export class DatabaseService {
       .from(TABLES.CLAT_SECTIONAL)
       .update({
         date: data.date.toISOString(),
-        english: JSON.stringify(data.english),
-        gk: JSON.stringify(data.currentAffairs),
-        legal: JSON.stringify(data.legalReasoning),
-        logical: JSON.stringify(data.logicalReasoning),
-        quantitative: JSON.stringify(data.quantitativeTechniques),
+        english: data.english,
+        gk: data.currentAffairs,
+        legal: data.legalReasoning,
+        logical: data.logicalReasoning,
+        quantitative: data.quantitativeTechniques,
         time_taken: data.timeTaken,
       })
       .eq('id', data.id);
@@ -318,11 +318,11 @@ export class DatabaseService {
         correct: data.correct,
         wrong: data.wrong,
         time_taken: data.timeTaken,
-        english: JSON.stringify(data.sections.english),
-        gk: JSON.stringify(data.sections.currentAffairs),
-        legal: JSON.stringify(data.sections.legalReasoning),
-        logical: JSON.stringify(data.sections.logicalReasoning),
-        quantitative: JSON.stringify(data.sections.quantitativeTechniques),
+        english: data.sections.english,
+        gk: data.sections.currentAffairs,
+        legal: data.sections.legalReasoning,
+        logical: data.sections.logicalReasoning,
+        quantitative: data.sections.quantitativeTechniques,
       });
     
     if (error) handleDbError(error, 'add CLAT mock data');
@@ -338,11 +338,11 @@ export class DatabaseService {
         correct: data.correct,
         wrong: data.wrong,
         time_taken: data.timeTaken,
-        english: JSON.stringify(data.sections.english),
-        gk: JSON.stringify(data.sections.currentAffairs),
-        legal: JSON.stringify(data.sections.legalReasoning),
-        logical: JSON.stringify(data.sections.logicalReasoning),
-        quantitative: JSON.stringify(data.sections.quantitativeTechniques),
+        english: data.sections.english,
+        gk: data.sections.currentAffairs,
+        legal: data.sections.legalReasoning,
+        logical: data.sections.logicalReasoning,
+        quantitative: data.sections.quantitativeTechniques,
       })
       .eq('id', data.id);
     
