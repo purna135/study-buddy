@@ -1,162 +1,346 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Play, Pause, RotateCcw, Settings, Droplets, Volume2, VolumeX, Edit3 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useApp } from '../contexts/AppContext';
 import { playSessionComplete, playBreakComplete, playCycleComplete } from '../utils/sound';
 
+interface TimerState {
+  timeLeft: number;
+  isActive: boolean;
+  isBreak: boolean;
+  currentSession: number;
+  studyDuration: number;
+  currentTopic: string;
+  soundEnabled: boolean;
+  cycleStartTime: Date | null;
+  cycleSessions: number;
+  cycleTotalDuration: number;
+}
+
 const PomodoroTimer: React.FC = () => {
-  const { state, setPomodoroSettings, addStudySession, addPomodoroCycle } = useApp();
-  const { pomodoro } = state;
+  const { state, savePomodoroSettings, addStudySession, addPomodoroCycle } = useApp();
   
+  // Loading state to prevent premature initialization
+  const [isLoaded, setIsLoaded] = useState(false);
+  
+  // Local timer state - initialize with null to force localStorage check
+  const [timer, setTimer] = useState<TimerState | null>(null);
+
+  // UI state
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [newDuration, setNewDuration] = useState(pomodoro.studyDuration);
+  const [newDuration, setNewDuration] = useState(25);
   const [showHydrationReminder, setShowHydrationReminder] = useState(false);
   const [isEditingTopic, setIsEditingTopic] = useState(false);
-  const [topicInput, setTopicInput] = useState(pomodoro.currentTopic || 'Study Session');
-  // Use global state for cycle tracking to persist on refresh
-  const currentCycle = pomodoro.currentCycle;
+  const [topicInput, setTopicInput] = useState('Study Session');
 
-  // Keep topic input in sync with state
+  // Load timer state from localStorage on mount
   useEffect(() => {
-    setTopicInput(pomodoro.currentTopic || 'Study Session');
-  }, [pomodoro.currentTopic]);
+    const savedTimer = localStorage.getItem('pomodoroTimer');
+    
+    if (savedTimer) {
+      try {
+        const parsed = JSON.parse(savedTimer);
 
-  const calculateBreakDuration = useCallback((studyDuration: number, sessionCount: number): number => {
-    if (sessionCount === 4) {
-      // Long break after 4 sessions: (study time × 4) × 0.2
-      return Math.round((studyDuration * 4) * 0.2);
+        setTimer({
+          ...parsed,
+          isActive: false, // Always start paused when returning
+          cycleStartTime: parsed.cycleStartTime ? new Date(parsed.cycleStartTime) : null,
+        });
+        setTopicInput(parsed.currentTopic || 'Study Session');
+        setNewDuration(parsed.studyDuration || 25);
+      } catch (error) {
+        console.error('Failed to load timer state:', error);
+        // Initialize with default state if loading fails
+        setTimer({
+          timeLeft: state.pomodoro.studyDuration * 60,
+          isActive: false,
+          isBreak: false,
+          currentSession: 1,
+          studyDuration: state.pomodoro.studyDuration,
+          currentTopic: state.pomodoro.currentTopic || 'Study Session',
+          soundEnabled: state.pomodoro.soundEnabled,
+          cycleStartTime: null,
+          cycleSessions: 0,
+          cycleTotalDuration: 0,
+        });
+      }
+    } else {
+      // No saved state - initialize with default
+      setTimer({
+        timeLeft: state.pomodoro.studyDuration * 60,
+        isActive: false,
+        isBreak: false,
+        currentSession: 1,
+        studyDuration: state.pomodoro.studyDuration,
+        currentTopic: state.pomodoro.currentTopic || 'Study Session',
+        soundEnabled: state.pomodoro.soundEnabled,
+        cycleStartTime: null,
+        cycleSessions: 0,
+        cycleTotalDuration: 0,
+      });
+      setTopicInput(state.pomodoro.currentTopic || 'Study Session');
+      setNewDuration(state.pomodoro.studyDuration);
     }
-    // Short break: study time × 0.2
-    return Math.round(studyDuration * 0.2);
+    
+    setIsLoaded(true);
+  }, [state.pomodoro]);
+
+  // Save timer state to localStorage whenever it changes
+  useEffect(() => {
+    if (timer && isLoaded) {
+      const timeoutId = setTimeout(() => {
+
+        localStorage.setItem('pomodoroTimer', JSON.stringify(timer));
+      }, 100);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [timer, isLoaded]);
+
+  // Save settings to database when they change (but not on initial load)
+  // Use separate state to track previous values and prevent unnecessary saves
+  const [lastSavedSettings, setLastSavedSettings] = useState<{
+    studyDuration: number;
+    currentTopic: string;
+    soundEnabled: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    if (timer && isLoaded) {
+      const currentSettings = {
+        studyDuration: timer.studyDuration,
+        currentTopic: timer.currentTopic,
+        soundEnabled: timer.soundEnabled,
+      };
+
+      // Only save if settings actually changed
+      if (!lastSavedSettings || 
+          lastSavedSettings.studyDuration !== currentSettings.studyDuration ||
+          lastSavedSettings.currentTopic !== currentSettings.currentTopic ||
+          lastSavedSettings.soundEnabled !== currentSettings.soundEnabled) {
+        
+        // Debounce database calls to prevent rapid-fire saves
+        const timeoutId = setTimeout(() => {
+          savePomodoroSettings(currentSettings);
+          setLastSavedSettings(currentSettings);
+        }, 500); // 500ms debounce
+
+        return () => clearTimeout(timeoutId);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer?.studyDuration, timer?.currentTopic, timer?.soundEnabled, isLoaded]);
+
+
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      setTimer(prev => prev ? { ...prev, isActive: false } : null);
+    };
   }, []);
 
-  const resetTimer = useCallback(() => {
-    const duration = pomodoro.isBreak 
-      ? calculateBreakDuration(pomodoro.studyDuration, pomodoro.currentSession)
-      : pomodoro.studyDuration;
-    
-    setPomodoroSettings({
-      timeLeft: duration * 60,
-      isActive: false,
-    });
-  }, [pomodoro.isBreak, pomodoro.studyDuration, pomodoro.currentSession, setPomodoroSettings, calculateBreakDuration]);
+  // Main timer countdown effect
+  useEffect(() => {
+    let interval: NodeJS.Timeout;
 
-  const startTimer = useCallback(() => {
-    // Initialize cycle tracking if starting a new study session
-    if (!pomodoro.isBreak && pomodoro.currentSession === 1 && !currentCycle) {
-      setPomodoroSettings({
-        currentCycle: {
-          sessions: 0,
-          totalDuration: 0,
-          startTime: new Date(),
-        },
-      });
+    if (timer && timer.isActive && timer.timeLeft > 0) {
+      interval = setInterval(() => {
+        setTimer(prev => prev ? {
+          ...prev,
+          timeLeft: Math.max(0, prev.timeLeft - 1)
+        } : null);
+      }, 1000);
     }
+
+    return () => {
+      if (interval) {
+        clearInterval(interval);
+      }
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer?.isActive, timer?.timeLeft]);
+
+  const calculateBreakDuration = (studyDuration: number, sessionCount: number): number => {
+    if (sessionCount === 4) {
+      return Math.round((studyDuration * 4) * 0.2); // Long break
+    }
+    return Math.round(studyDuration * 0.2); // Short break
+  };
+
+  const handleTimerComplete = async () => {
+    if (!timer) return;
     
-    setPomodoroSettings({ isActive: true });
-  }, [setPomodoroSettings, pomodoro.isBreak, pomodoro.currentSession, currentCycle]);
-
-  const pauseTimer = useCallback(() => {
-    setPomodoroSettings({ isActive: false });
-  }, [setPomodoroSettings]);
-
-  const completeSession = useCallback(() => {
-    let nextSession = pomodoro.currentSession;
-    let isBreak = !pomodoro.isBreak;
+    let nextSession = timer.currentSession;
+    let isBreak = !timer.isBreak;
     let isCycleComplete = false;
 
-    if (!pomodoro.isBreak) {
-      // Completed a study session
-      addStudySession({
+    if (!timer.isBreak) {
+      // Completed a study session - save to database
+      await addStudySession({
         id: Date.now().toString(),
         date: new Date(),
-        duration: pomodoro.studyDuration,
+        duration: timer.studyDuration,
         type: 'pomodoro',
-        topic: pomodoro.currentTopic || 'Study Session',
+        topic: timer.currentTopic,
       });
       
       // Update cycle tracking
-      if (currentCycle) {
-        const updatedCycle = {
-          ...currentCycle,
-          sessions: currentCycle.sessions + 1,
-          totalDuration: currentCycle.totalDuration + pomodoro.studyDuration,
-        };
+      const newCycleSessions = timer.cycleSessions + 1;
+      const newCycleTotalDuration = timer.cycleTotalDuration + timer.studyDuration;
+      
+      // Check if 4 sessions completed
+      if (newCycleSessions === 4) {
+        // Save completed cycle to database
+        await addPomodoroCycle({
+          id: Date.now().toString(),
+          date: timer.cycleStartTime || new Date(),
+          topic: timer.currentTopic,
+          totalDuration: newCycleTotalDuration,
+          completedSessions: 4,
+        });
         
-        setPomodoroSettings({ currentCycle: updatedCycle });
-
-        // Check if 4 sessions completed
-        if (updatedCycle.sessions === 4) {
-          // Add completed pomodoro cycle
-          addPomodoroCycle({
-            id: Date.now().toString(),
-            date: updatedCycle.startTime,
-            topic: pomodoro.currentTopic || 'Study Session',
-            totalDuration: updatedCycle.totalDuration,
-            completedSessions: 4,
-          });
-          setPomodoroSettings({ currentCycle: null }); // Reset cycle tracking
-          isCycleComplete = true;
-        }
+        isCycleComplete = true;
+        
+        // Reset cycle
+        setTimer(prev => prev ? {
+          ...prev,
+          cycleStartTime: null,
+          cycleSessions: 0,
+          cycleTotalDuration: 0,
+        } : null);
+      } else {
+        // Update cycle progress
+        setTimer(prev => prev ? {
+          ...prev,
+          cycleSessions: newCycleSessions,
+          cycleTotalDuration: newCycleTotalDuration,
+        } : null);
       }
       
-      // Play appropriate sound for study session completion
-      if (pomodoro.soundEnabled) {
+      // Play sounds
+      if (timer.soundEnabled) {
         if (isCycleComplete) {
-          playCycleComplete(); // Special celebration sound for completing full cycle!
+          playCycleComplete();
         } else {
-          playSessionComplete(); // Regular study session completion
+          playSessionComplete();
         }
       }
       
-      // Show hydration reminder
       setShowHydrationReminder(true);
     } else {
       // Completed a break
-      if (pomodoro.soundEnabled) {
-        playBreakComplete(); // Gentle sound for break completion
+      if (timer.soundEnabled) {
+        playBreakComplete();
       }
       
-      if (pomodoro.currentSession === 4) {
-        // Reset to session 1 after long break
+      if (timer.currentSession === 4) {
         nextSession = 1;
         isBreak = false;
       } else {
-        // Increment session count
-        nextSession = pomodoro.currentSession + 1;
+        nextSession = timer.currentSession + 1;
         isBreak = false;
       }
     }
 
     const newDuration = isBreak 
-      ? calculateBreakDuration(pomodoro.studyDuration, nextSession)
-      : pomodoro.studyDuration;
+      ? calculateBreakDuration(timer.studyDuration, nextSession)
+      : timer.studyDuration;
 
-    setPomodoroSettings({
+    setTimer(prev => prev ? {
+      ...prev,
       currentSession: nextSession,
       isBreak,
       timeLeft: newDuration * 60,
       isActive: false,
-    });
-  }, [pomodoro, setPomodoroSettings, addStudySession, addPomodoroCycle, calculateBreakDuration, currentCycle]);
+    } : null);
+  };
 
-  // Timer effect
+  // Handle timer completion
   useEffect(() => {
-    let interval: NodeJS.Timeout;
-
-    if (pomodoro.isActive && pomodoro.timeLeft > 0) {
-      interval = setInterval(() => {
-        setPomodoroSettings({
-          timeLeft: pomodoro.timeLeft - 1,
-        });
-      }, 1000);
-    } else if (pomodoro.timeLeft === 0) {
-      completeSession();
+    if (timer && timer.timeLeft === 0 && timer.isActive) {
+      handleTimerComplete();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timer?.timeLeft, timer?.isActive]);
 
-    return () => clearInterval(interval);
-  }, [pomodoro.isActive, pomodoro.timeLeft, setPomodoroSettings, completeSession]);
+  const startTimer = () => {
+    if (!timer) return;
+    
+    setTimer(prev => {
+      if (!prev) return null;
+      const newState = { ...prev, isActive: true };
+      
+      // Initialize cycle if starting first session
+      if (!prev.isBreak && prev.currentSession === 1 && !prev.cycleStartTime) {
+        newState.cycleStartTime = new Date();
+        newState.cycleSessions = 0;
+        newState.cycleTotalDuration = 0;
+      }
+      
+      return newState;
+    });
+  };
+
+  const pauseTimer = () => {
+    setTimer(prev => prev ? { ...prev, isActive: false } : null);
+  };
+
+  const resetTimer = () => {
+    if (!timer) return;
+    
+    const duration = timer.isBreak 
+      ? calculateBreakDuration(timer.studyDuration, timer.currentSession)
+      : timer.studyDuration;
+    
+    setTimer(prev => prev ? {
+      ...prev,
+      timeLeft: duration * 60,
+      isActive: false,
+    } : null);
+  };
+
+  const updateSettings = async () => {
+    if (!timer) return;
+    
+    setTimer(prev => prev ? {
+      ...prev,
+      studyDuration: newDuration,
+      timeLeft: newDuration * 60,
+      isActive: false,
+      isBreak: false,
+      currentSession: 1,
+      cycleStartTime: null,
+      cycleSessions: 0,
+      cycleTotalDuration: 0,
+    } : null);
+    
+    setIsSettingsOpen(false);
+  };
+
+  const toggleSound = () => {
+    if (!timer) return;
+    
+    setTimer(prev => prev ? { ...prev, soundEnabled: !prev.soundEnabled } : null);
+    
+    if (!timer.soundEnabled) {
+      setTimeout(() => playSessionComplete(), 100);
+    }
+  };
+
+  const saveTopic = () => {
+    const newTopic = topicInput.trim() || 'Study Session';
+    setTimer(prev => prev ? { ...prev, currentTopic: newTopic } : null);
+    setTopicInput(newTopic);
+    setIsEditingTopic(false);
+  };
+
+  const cancelTopicEdit = () => {
+    if (!timer) return;
+    setTopicInput(timer.currentTopic);
+    setIsEditingTopic(false);
+  };
 
   const formatTime = (seconds: number): string => {
     const mins = Math.floor(seconds / 60);
@@ -165,47 +349,23 @@ const PomodoroTimer: React.FC = () => {
   };
 
   const getProgress = (): number => {
-    const totalDuration = pomodoro.isBreak
-      ? calculateBreakDuration(pomodoro.studyDuration, pomodoro.currentSession) * 60
-      : pomodoro.studyDuration * 60;
-    return ((totalDuration - pomodoro.timeLeft) / totalDuration) * 100;
-  };
-
-  const updateSettings = () => {
-    setPomodoroSettings({
-      studyDuration: newDuration,
-      timeLeft: newDuration * 60,
-      isActive: false,
-      isBreak: false,
-      currentSession: 1,
-      currentCycle: null, // Reset cycle when changing settings
-    });
-    setIsSettingsOpen(false);
-  };
-
-  const toggleSound = useCallback(() => {
-    const newSoundState = !pomodoro.soundEnabled;
-    setPomodoroSettings({ soundEnabled: newSoundState });
+    if (!timer) return 0;
     
-    // Play a preview sound when enabling to show the improvement
-    if (newSoundState) {
-      setTimeout(() => {
-        playSessionComplete(); // Preview the beautiful new sound!
-      }, 100);
-    }
-  }, [setPomodoroSettings, pomodoro.soundEnabled]);
+    const totalDuration = timer.isBreak
+      ? calculateBreakDuration(timer.studyDuration, timer.currentSession) * 60
+      : timer.studyDuration * 60;
+    return ((totalDuration - timer.timeLeft) / totalDuration) * 100;
+  };
 
-  const saveTopic = useCallback(() => {
-    const newTopic = topicInput.trim() || 'Study Session';
-    setPomodoroSettings({ currentTopic: newTopic });
-    setTopicInput(newTopic);
-    setIsEditingTopic(false);
-  }, [setPomodoroSettings, topicInput]);
-
-  const cancelTopicEdit = useCallback(() => {
-    setTopicInput(pomodoro.currentTopic);
-    setIsEditingTopic(false);
-  }, [pomodoro.currentTopic]);
+  // Show loading state while timer is being initialized
+  if (!timer || !isLoaded) {
+    return (
+      <div className="text-center py-8">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div>
+        <p className="mt-4 text-gray-600">Loading timer...</p>
+      </div>
+    );
+  }
 
   const circumference = 2 * Math.PI * 90;
   const strokeDasharray = circumference;
@@ -217,18 +377,18 @@ const PomodoroTimer: React.FC = () => {
         <div className="text-center">
           <div className="flex justify-between items-center mb-4">
             <h2 className="text-2xl font-bold text-gray-800">
-              {pomodoro.isBreak ? 'Break Time' : 'Focus Time'}
+              {timer.isBreak ? 'Break Time' : 'Focus Time'}
             </h2>
             <div className="flex items-center space-x-2">
               <button
                 onClick={toggleSound}
                 className={`p-2 transition-colors ${
-                  pomodoro.soundEnabled 
+                  timer.soundEnabled 
                     ? 'text-primary-600 hover:text-primary-700' 
                     : 'text-gray-400 hover:text-gray-500'
                 }`}
               >
-                {pomodoro.soundEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
+                {timer.soundEnabled ? <Volume2 size={20} /> : <VolumeX size={20} />}
               </button>
               <button
                 onClick={() => setIsSettingsOpen(true)}
@@ -273,7 +433,7 @@ const PomodoroTimer: React.FC = () => {
                 onClick={() => setIsEditingTopic(true)}
                 className="flex items-center justify-center space-x-2 mx-auto text-lg font-medium text-gray-700 hover:text-primary-600 transition-colors group bg-white/30 px-4 py-2 rounded-lg border border-gray-200/50 hover:border-primary-300"
               >
-                <span>{pomodoro.currentTopic || 'Study Session'}</span>
+                <span>{timer.currentTopic}</span>
                 <Edit3 size={16} className="text-gray-400 group-hover:text-primary-600 transition-colors" />
               </button>
             )}
@@ -309,10 +469,10 @@ const PomodoroTimer: React.FC = () => {
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
             <div className="text-4xl font-mono font-bold text-gray-800">
-              {formatTime(pomodoro.timeLeft)}
+              {formatTime(timer.timeLeft)}
             </div>
             <div className="text-sm text-gray-600 mt-2">
-              Session {pomodoro.currentSession}/4
+              Session {timer.currentSession}/4
             </div>
           </div>
         </div>
@@ -320,11 +480,11 @@ const PomodoroTimer: React.FC = () => {
         {/* Controls */}
         <div className="flex justify-center space-x-4 mb-6">
           <button
-            onClick={pomodoro.isActive ? pauseTimer : startTimer}
+            onClick={timer.isActive ? pauseTimer : startTimer}
             className="btn-primary flex items-center space-x-2 px-8"
           >
-            {pomodoro.isActive ? <Pause size={20} /> : <Play size={20} />}
-            <span>{pomodoro.isActive ? 'Pause' : 'Start'}</span>
+            {timer.isActive ? <Pause size={20} /> : <Play size={20} />}
+            <span>{timer.isActive ? 'Pause' : 'Start'}</span>
           </button>
           
           <button
@@ -342,8 +502,8 @@ const PomodoroTimer: React.FC = () => {
             <div>
               <div className="text-gray-600">Current Phase</div>
               <div className="font-semibold">
-                {pomodoro.isBreak ? 
-                  (pomodoro.currentSession === 4 ? 'Long Break' : 'Short Break') : 
+                {timer.isBreak ? 
+                  (timer.currentSession === 4 ? 'Long Break' : 'Short Break') : 
                   'Study Session'
                 }
               </div>
@@ -351,9 +511,9 @@ const PomodoroTimer: React.FC = () => {
             <div className="text-right">
               <div className="text-gray-600">Next Break</div>
               <div className="font-semibold">
-                {pomodoro.isBreak ? 
+                {timer.isBreak ? 
                   'Study Time' : 
-                  `${calculateBreakDuration(pomodoro.studyDuration, pomodoro.currentSession)} min`
+                  `${calculateBreakDuration(timer.studyDuration, timer.currentSession)} min`
                 }
               </div>
             </div>
@@ -452,7 +612,7 @@ const PomodoroTimer: React.FC = () => {
             <span>Completed Pomodoro Cycles</span>
           </h3>
           <div className="space-y-3">
-            {state.pomodoroCycles.slice(-5).reverse().map((cycle) => (
+            {state.pomodoroCycles.slice(0, 5).map((cycle) => (
               <motion.div
                 key={cycle.id}
                 initial={{ opacity: 0, y: 10 }}

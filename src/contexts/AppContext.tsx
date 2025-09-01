@@ -172,7 +172,8 @@ interface AppContextType {
   updateClatMock: (data: CLATMockData) => Promise<void>;
   deleteClatMock: (id: string) => Promise<void>;
   addStudySession: (session: StudySession) => Promise<void>;
-  setPomodoroSettings: (settings: Partial<PomodoroSettings>) => Promise<void>;
+  setPomodoroSettings: (settings: Partial<PomodoroSettings>) => void;
+  savePomodoroSettings: (settings: Partial<PomodoroSettings>) => Promise<void>;
   addPomodoroCycle: (cycle: PomodoroCycle) => Promise<void>;
   addCountdownTimer: (timer: CountdownTimer) => Promise<void>;
   deleteCountdownTimer: (id: string) => Promise<void>;
@@ -362,12 +363,19 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     }
   };
 
-  const setPomodoroSettings = async (settings: Partial<PomodoroSettings>): Promise<void> => {
+  // Separate functions for state updates vs database persistence
+  const setPomodoroSettings = (settings: Partial<PomodoroSettings>): void => {
+    // Only update React state - NO database calls
+    dispatch({ type: 'SET_POMODORO', payload: settings });
+  };
+
+  const savePomodoroSettings = async (settings: Partial<PomodoroSettings>): Promise<void> => {
     try {
-      dispatch({ type: 'SET_POMODORO', payload: settings });
+      // Only for persistent settings that need database storage
       await DatabaseService.updatePomodoroSettings({ ...state.pomodoro, ...settings });
     } catch (error) {
-      handleError(error, 'update pomodoro settings');
+      console.error('❌ Failed to save pomodoro settings:', error);
+      handleError(error, 'save pomodoro settings');
     }
   };
 
@@ -424,20 +432,8 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     loadAppState();
   }, []);
 
-  // Auto-save pomodoro settings changes
-  useEffect(() => {
-    const savePomodoro = async () => {
-      if (!loading) {
-        try {
-          await DatabaseService.updatePomodoroSettings(state.pomodoro);
-        } catch (error) {
-          console.error('Failed to auto-save pomodoro settings:', error);
-        }
-      }
-    };
-
-    savePomodoro();
-  }, [state.pomodoro, loading]);
+  // Note: Removed auto-save effect to prevent API spam
+  // Settings are now saved manually when user changes them
 
   // Clear error after some time
   useEffect(() => {
@@ -466,6 +462,7 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
     deleteClatMock,
     addStudySession,
     setPomodoroSettings,
+    savePomodoroSettings,
     addPomodoroCycle,
     addCountdownTimer,
     deleteCountdownTimer,
