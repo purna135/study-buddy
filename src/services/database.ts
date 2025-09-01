@@ -33,7 +33,7 @@ const convertDbTodo = (row: any): TodoItem => ({
   id: row.id,
   text: row.text,
   completed: row.completed,
-  createdDate: new Date(row.created_at),
+  createdDate: new Date(row.created_date),
   dueDate: row.due_date ? new Date(row.due_date) : undefined,
 });
 
@@ -74,14 +74,14 @@ const convertDbClatMock = (row: any): CLATMockData => ({
 });
 
 const convertDbPomodoroSettings = (row: any): PomodoroSettings => ({
-  studyDuration: row.study_duration,
-  currentSession: row.current_session,
-  isActive: row.is_active,
-  isBreak: row.is_break,
-  timeLeft: row.time_left,
-  soundEnabled: row.sound_enabled,
-  currentTopic: row.current_topic,
-  currentCycle: row.current_cycle,
+  studyDuration: row.study_duration || 25,
+  currentSession: row.current_session || 1,
+  isActive: row.is_active || false,
+  isBreak: row.is_break || false,
+  timeLeft: (row.study_duration || 25) * 60, // Calculate timeLeft from studyDuration
+  soundEnabled: row.sound_enabled !== undefined ? row.sound_enabled : true,
+  currentTopic: row.current_topic || 'Study Session',
+  currentCycle: row.current_cycle || null,
 });
 
 const convertDbPomodoroCycle = (row: any): PomodoroCycle => ({
@@ -142,16 +142,17 @@ export class DatabaseService {
         studySessions: studySessionsResult.data?.map(convertDbStudySession) || [],
         clatSectional: clatSectionalResult.data?.map(convertDbClatSectional) || [],
         clatMock: clatMockResult.data?.map(convertDbClatMock) || [],
-        pomodoro: pomodoroSettingsResult.data ? convertDbPomodoroSettings(pomodoroSettingsResult.data) : {
-          studyDuration: 25,
-          currentSession: 1,
-          isActive: false,
-          isBreak: false,
-          timeLeft: 1500,
-          soundEnabled: true,
-          currentTopic: 'Study Session',
-          currentCycle: null,
-        },
+        pomodoro: pomodoroSettingsResult.data ? 
+          convertDbPomodoroSettings(pomodoroSettingsResult.data) : {
+            studyDuration: 25,
+            currentSession: 1,
+            isActive: false,
+            isBreak: false,
+            timeLeft: 1500,
+            soundEnabled: true,
+            currentTopic: 'Study Session',
+            currentCycle: null,
+          },
         pomodoroCycles: pomodoroCyclesResult.data?.map(convertDbPomodoroCycle) || [],
         countdownTimers: countdownTimersResult.data?.map(convertDbCountdownTimer) || [],
         totalStudyTime: 0, // Will be calculated in AppContext
@@ -216,7 +217,7 @@ export class DatabaseService {
         id: todo.id,
         text: todo.text,
         completed: todo.completed,
-        created_at: todo.createdDate.toISOString(),
+        created_date: todo.createdDate.toISOString(),
         due_date: todo.dueDate?.toISOString(),
       });
     
@@ -367,7 +368,6 @@ export class DatabaseService {
         current_session: settings.currentSession,
         is_active: settings.isActive,
         is_break: settings.isBreak,
-        time_left: settings.timeLeft,
         sound_enabled: settings.soundEnabled,
         current_topic: settings.currentTopic,
         current_cycle: settings.currentCycle,

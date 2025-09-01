@@ -412,8 +412,9 @@ export const AppProvider: React.FC<AppProviderProps> = ({ children }) => {
         const appState = await DatabaseService.loadAppState();
         dispatch({ type: 'LOAD_STATE', payload: appState });
       } catch (error) {
-        console.error('Failed to load app state:', error);
-        setError('Failed to load data. Please check your internet connection.');
+        console.error('❌ Failed to load app state:', error);
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
+        setError(`Failed to load data: ${errorMessage}. Please check your internet connection and database setup.`);
         // Keep using default state if database fails
       } finally {
         setLoading(false);
