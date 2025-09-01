@@ -28,7 +28,7 @@ ChartJS.register(
 );
 
 const CLATSectionalCalculator: React.FC = () => {
-  const { state, dispatch } = useApp();
+  const { state, addClatSectional } = useApp();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const formRef = React.useRef<HTMLDivElement>(null);
   const scrollPositionRef = React.useRef<number>(0);
@@ -148,7 +148,7 @@ const CLATSectionalCalculator: React.FC = () => {
       timeTaken: totalTime,
     };
     
-    dispatch({ type: 'ADD_CLAT_SECTIONAL', payload: data });
+    addClatSectional(data);
     setIsFormOpen(false);
     resetForm();
   };

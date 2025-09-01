@@ -274,7 +274,7 @@ const TopicModal = React.memo<{
 });
 
 const SpacedRepetition: React.FC = () => {
-  const { state, dispatch } = useApp();
+  const { state, addSpacedRepetitionItem, updateSpacedRepetitionItem, deleteSpacedRepetitionItem } = useApp();
   const [isAddingTopic, setIsAddingTopic] = useState(false);
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
   const [selectedTopic, setSelectedTopic] = useState<SpacedRepetitionItem | null>(null);
@@ -328,28 +328,28 @@ const SpacedRepetition: React.FC = () => {
     setShowAllFiltered(prev => !prev);
   }, []);
 
-  const addTopic = useCallback((topic: string, notes: string, studyDate: string) => {
+  const addTopic = useCallback(async (topic: string, notes: string, studyDate: string) => {
     const item = createSpacedRepetitionItem(topic, new Date(studyDate), notes || undefined);
-    dispatch({ type: 'ADD_SPACED_REPETITION', payload: item });
-  }, [dispatch]);
+    await addSpacedRepetitionItem(item);
+  }, [addSpacedRepetitionItem]);
 
-  const completeRevision = useCallback((item: SpacedRepetitionItem) => {
+  const completeRevision = useCallback(async (item: SpacedRepetitionItem) => {
     const updatedItem = markReviewComplete(item);
-    dispatch({ type: 'UPDATE_SPACED_REPETITION', payload: updatedItem });
-  }, [dispatch]);
+    await updateSpacedRepetitionItem(updatedItem);
+  }, [updateSpacedRepetitionItem]);
 
-  const rescheduleItem = useCallback((item: SpacedRepetitionItem) => {
+  const rescheduleItem = useCallback(async (item: SpacedRepetitionItem) => {
     const updatedItem = rescheduleReview(item, new Date());
-    dispatch({ type: 'UPDATE_SPACED_REPETITION', payload: updatedItem });
-  }, [dispatch]);
+    await updateSpacedRepetitionItem(updatedItem);
+  }, [updateSpacedRepetitionItem]);
 
   const handleTopicClick = useCallback((item: SpacedRepetitionItem) => {
     setSelectedTopic(item);
   }, []);
 
-  const deleteItem = useCallback((id: string) => {
-    dispatch({ type: 'DELETE_SPACED_REPETITION', payload: id });
-  }, [dispatch]);
+  const deleteItem = useCallback(async (id: string) => {
+    await deleteSpacedRepetitionItem(id);
+  }, [deleteSpacedRepetitionItem]);
 
   // Memoized event handlers to prevent unnecessary re-renders
   const memoizedHandlers = useMemo(() => ({

@@ -75,7 +75,7 @@ const AddTodoForm: React.FC<{
 });
 
 const TodoList: React.FC = () => {
-  const { state, dispatch } = useApp();
+  const { state, addTodo, updateTodo, deleteTodo: deleteTodoItem } = useApp();
   const [currentFilter, setCurrentFilter] = useState<FilterType>('all');
   const [showAllOverdue, setShowAllOverdue] = useState(false);
   const [showAllToday, setShowAllToday] = useState(false);
@@ -145,7 +145,7 @@ const TodoList: React.FC = () => {
   }, []);
 
   // Add todo function that the form will call
-  const handleAddTodo = useCallback((text: string, dueDate: string) => {
+  const handleAddTodo = useCallback(async (text: string, dueDate: string) => {
     const todo: TodoItem = {
       id: Date.now().toString(),
       text: text,
@@ -154,42 +154,33 @@ const TodoList: React.FC = () => {
       dueDate: dueDate ? new Date(dueDate) : undefined,
     };
     
-    dispatch({ type: 'ADD_TODO', payload: todo });
-  }, [dispatch]);
+    await addTodo(todo);
+  }, [addTodo]);
 
-  const toggleTodo = (todo: TodoItem) => {
-    dispatch({
-      type: 'UPDATE_TODO',
-      payload: {
-        ...todo,
-        completed: !todo.completed,
-      },
+  const toggleTodo = async (todo: TodoItem) => {
+    await updateTodo({
+      ...todo,
+      completed: !todo.completed,
     });
   };
 
-  const deleteTodo = useCallback((id: string) => {
-    dispatch({ type: 'DELETE_TODO', payload: id });
-  }, [dispatch]);
+  const deleteTodo = useCallback(async (id: string) => {
+    await deleteTodoItem(id);
+  }, [deleteTodoItem]);
 
-  const rescheduleToToday = useCallback((todo: TodoItem) => {
-    dispatch({
-      type: 'UPDATE_TODO',
-      payload: {
-        ...todo,
-        dueDate: new Date(),
-      },
+  const rescheduleToToday = useCallback(async (todo: TodoItem) => {
+    await updateTodo({
+      ...todo,
+      dueDate: new Date(),
     });
-  }, [dispatch]);
+  }, [updateTodo]);
 
-  const rescheduleToTomorrow = useCallback((todo: TodoItem) => {
-    dispatch({
-      type: 'UPDATE_TODO',
-      payload: {
-        ...todo,
-        dueDate: addDays(new Date(), 1),
-      },
+  const rescheduleToTomorrow = useCallback(async (todo: TodoItem) => {
+    await updateTodo({
+      ...todo,
+      dueDate: addDays(new Date(), 1),
     });
-  }, [dispatch]);
+  }, [updateTodo]);
 
   // Memoized TodoItem component to prevent unnecessary re-renders
   const TodoItemComponent = React.memo<{ 

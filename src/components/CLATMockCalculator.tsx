@@ -8,7 +8,7 @@ import { calculateMarks, calculateAccuracy, getPerformanceAnalysis, getSectionWi
 import { format } from 'date-fns';
 
 const CLATMockCalculator: React.FC = () => {
-  const { state, dispatch } = useApp();
+  const { state, addClatMock } = useApp();
   const [isFormOpen, setIsFormOpen] = useState(false);
   const formRef = React.useRef<HTMLDivElement>(null);
   const scrollPositionRef = React.useRef<number>(0);
@@ -110,7 +110,7 @@ const CLATMockCalculator: React.FC = () => {
       date: new Date(),
     };
     
-    dispatch({ type: 'ADD_CLAT_MOCK', payload: data });
+    addClatMock(data);
     setIsFormOpen(false);
     resetForm();
   };

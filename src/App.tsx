@@ -11,7 +11,7 @@ import {
   X,
   BookOpen 
 } from 'lucide-react';
-import { AppProvider } from './contexts/AppContext';
+import { AppProvider, useApp } from './contexts/AppContext';
 import Dashboard from './components/Dashboard';
 import PomodoroTimer from './components/PomodoroTimer';
 import SpacedRepetition from './components/SpacedRepetition';
@@ -19,10 +19,14 @@ import TodoList from './components/TodoList';
 import CLATSectionalCalculator from './components/CLATSectionalCalculator';
 import CLATMockCalculator from './components/CLATMockCalculator';
 import DynamicFooter from './components/common/DynamicFooter';
+import LoadingSpinner from './components/common/LoadingSpinner';
+import ErrorDisplay from './components/common/ErrorDisplay';
 
 type ActiveTab = 'dashboard' | 'pomodoro' | 'spaced-repetition' | 'todos' | 'clat-sectional' | 'clat-mock';
 
-const App: React.FC = () => {
+// Main App Content Component (needs to be inside AppProvider to access context)
+const AppContent: React.FC = () => {
+  const { loading, error } = useApp();
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isDesktop, setIsDesktop] = useState(false);
@@ -96,8 +100,30 @@ const App: React.FC = () => {
     );
   };
 
+  // Show loading screen while initializing
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-warm-50 to-warm-100 flex items-center justify-center">
+        <LoadingSpinner 
+          size="lg" 
+          text="Loading your study companion..." 
+        />
+      </div>
+    );
+  }
+
   return (
-    <AppProvider>
+    <>
+      {/* Global Error Toast */}
+      {error && (
+        <div className="fixed top-4 right-4 z-50">
+          <ErrorDisplay 
+            error={error}
+            onDismiss={() => {}} // Error will auto-dismiss after 5 seconds in AppContext
+          />
+        </div>
+      )}
+      
       <div className={`min-h-screen bg-gradient-to-br from-warm-50 to-warm-100 ${isDesktop ? 'flex' : ''}`}>
         {/* Mobile sidebar backdrop */}
         <AnimatePresence>
@@ -206,6 +232,15 @@ const App: React.FC = () => {
           </main>
         </div>
       </div>
+    </>
+  );
+};
+
+// Main App Component
+const App: React.FC = () => {
+  return (
+    <AppProvider>
+      <AppContent />
     </AppProvider>
   );
 };

@@ -152,7 +152,7 @@ interface DashboardProps {
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
-  const { state, dispatch } = useApp();
+  const { state, addCountdownTimer, deleteCountdownTimer, updateTodo } = useApp();
   const [isCountdownModalOpen, setIsCountdownModalOpen] = useState(false);
 
   const upcomingRevisions = getUpcomingReviews(state.spacedRepetition);
@@ -180,25 +180,19 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
     });
   }, [state.todos]);
 
-  const handleAddDeadline = useCallback((title: string, startDate: string, endDate: string) => {
-    dispatch({
-      type: 'ADD_COUNTDOWN_TIMER',
-      payload: {
-        id: Date.now().toString(),
-        title,
-        startDate: new Date(startDate),
-        endDate: new Date(endDate),
-      },
+  const handleAddDeadline = useCallback(async (title: string, startDate: string, endDate: string) => {
+    await addCountdownTimer({
+      id: Date.now().toString(),
+      title,
+      startDate: new Date(startDate),
+      endDate: new Date(endDate),
     });
     setIsCountdownModalOpen(false);
-  }, [dispatch]);
+  }, [addCountdownTimer]);
 
-  const removeCountdownTimer = useCallback((id: string) => {
-    dispatch({
-      type: 'DELETE_COUNTDOWN_TIMER',
-      payload: id,
-    });
-  }, [dispatch]);
+  const removeCountdownTimer = useCallback(async (id: string) => {
+    await deleteCountdownTimer(id);
+  }, [deleteCountdownTimer]);
 
   const CompactCountdownTimer: React.FC<{ timer: CountdownTimer }> = ({ timer }) => {
     const [timeLeft, setTimeLeft] = useState<{
@@ -728,10 +722,7 @@ const Dashboard: React.FC<DashboardProps> = ({ onNavigateToTab }) => {
               className="flex items-center space-x-3 p-3 bg-white/70 rounded-lg"
             >
               <button
-                onClick={() => dispatch({
-                  type: 'UPDATE_TODO',
-                  payload: { ...todo, completed: true },
-                })}
+                onClick={() => updateTodo({ ...todo, completed: true })}
                 className="w-5 h-5 rounded-full border-2 border-gray-300 hover:border-green-500 flex items-center justify-center transition-colors"
               >
                 {todo.completed && <CheckCircle2 size={12} className="text-green-500" />}
